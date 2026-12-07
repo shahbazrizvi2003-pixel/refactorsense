@@ -8,6 +8,7 @@ import { loadActiveJavaFile } from './loader';
 import { runJavaFile } from './runner/runner';
 import { log, logSection, getLogger } from './logger';
 import { readConfig } from './config';
+import { RefactorSensePanel } from './ui/panel';
 import type { RuleResult } from './rules/rule';
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -25,6 +26,12 @@ export function activate(context: vscode.ExtensionContext): void {
     ).fsPath,
   });
 
+  // Register the side panel
+  const panel = new RefactorSensePanel(context.extensionUri);
+  context.subscriptions.push(
+    vscode.window.registerWebviewViewProvider(RefactorSensePanel.viewId, panel)
+  );
+
   context.subscriptions.push(
     vscode.commands.registerCommand('refactorsense.hello', () => {
       vscode.window.showInformationMessage(
@@ -34,8 +41,10 @@ export function activate(context: vscode.ExtensionContext): void {
 
     vscode.commands.registerCommand('refactorsense.run', async () => {
       const logger = getLogger();
-      logger.show(true); // show output channel, preserve focus
+      logger.show(true);
       logSection('RefactorSense: Run');
+
+      panel.post({ type: 'running' });
 
       // 1. Load the active Java file
       let doc: ReturnType<typeof loadActiveJavaFile>;
@@ -44,6 +53,7 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         log(`Aborted: ${msg}`);
+        panel.post({ type: 'notJava' });
         vscode.window.showErrorMessage(msg);
         return;
       }
@@ -64,9 +74,8 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!syntaxResult.ok) {
         const first = syntaxResult.errors[0];
         log(`Syntax error at line ${first.line}: ${first.message}`);
-        const gate = runGate([], 0, first);
-        void gate; // used for future panel integration
-        log(`Gate: BLOCKED (syntax error)`);
+        log('Gate: BLOCKED (syntax error)');
+        panel.post({ type: 'parseError', line: first.line, message: first.message });
         vscode.window.showErrorMessage(
           `RefactorSense blocked: syntax error at line ${first.line}`
         );
@@ -97,7 +106,6 @@ export function activate(context: vscode.ExtensionContext): void {
             }
           }
         } catch (err) {
-          // A failing rule must not stop the others
           const msg = err instanceof Error ? err.message : String(err);
           results.push({
             ruleId: rule.id,
@@ -113,10 +121,11 @@ export function activate(context: vscode.ExtensionContext): void {
       // 4. Gate decision
       const gate = runGate(results, config.minPassCount);
       logSection('Gate decision');
-      log(
-        `${gate.passedCount} of ${gate.totalCount} passed — minimum is ${gate.minPass}`
-      );
+      log(`${gate.passedCount} of ${gate.totalCount} passed — minimum is ${gate.minPass}`);
       log(`Gate: ${gate.allowed ? 'ALLOWED' : 'BLOCKED'}`);
+
+      // 5. Post to panel
+      panel.post({ type: 'gateResult', data: gate });
 
       if (gate.allowed) {
         vscode.window.showInformationMessage(

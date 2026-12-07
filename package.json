@@ -18,6 +18,16 @@
   "main": "./dist/extension.js",
   "activationEvents": [],
   "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "type": "webview",
+          "id": "refactorsense.panel",
+          "name": "RefactorSense",
+          "when": "true"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "refactorsense.hello",
