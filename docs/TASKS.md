@@ -20,7 +20,7 @@ Rules for every task: write the failing test first (red), make it pass (green), 
 
 ## Milestone 3: Rule framework and first rules
 - [x] 3.1 Define Rule, Finding, RuleResult and the registry
-- [ ] 3.2 RS-P01 string concatenation in a loop (tests first)
+- [x] 3.2 RS-P01 string concatenation in a loop (tests first)
 - [ ] 3.3 RS-Q03 empty catch block
 - [ ] 3.4 RS-Q06 parameter count
 - [ ] 3.5 RS-Q02 method length
