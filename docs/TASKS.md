@@ -15,7 +15,7 @@ Rules for every task: write the failing test first (red), make it pass (green), 
 
 ## Milestone 2: Parser
 - [x] 2.1 Load web-tree-sitter and the Java WASM grammar. Verify: a test parses a small class
-- [ ] 2.2 Detect syntax errors with line and message. Verify: `syntax-error.java` returns a parse error
+- [x] 2.2 Detect syntax errors with line and message. Verify: `syntax-error.java` returns a parse error
 - [ ] 2.3 Make sure the WASM loads when bundled and inside the editor (not only in tests)
 
 ## Milestone 3: Rule framework and first rules
