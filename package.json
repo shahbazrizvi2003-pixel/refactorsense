@@ -22,8 +22,48 @@
       {
         "command": "refactorsense.hello",
         "title": "RefactorSense: Hello"
+      },
+      {
+        "command": "refactorsense.run",
+        "title": "RefactorSense: Run"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "RefactorSense",
+      "properties": {
+        "refactorsense.minPassCount": {
+          "type": "number",
+          "default": 2,
+          "description": "Minimum number of rules that must pass before running the file."
+        },
+        "refactorsense.disabledRules": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Rule IDs to skip (e.g. [\"RS-P01\", \"RS-Q03\"])."
+        },
+        "refactorsense.maxNestingDepth": {
+          "type": "number",
+          "default": 3,
+          "description": "RS-Q01: maximum allowed nesting depth."
+        },
+        "refactorsense.maxMethodLines": {
+          "type": "number",
+          "default": 30,
+          "description": "RS-Q02: maximum allowed method body lines."
+        },
+        "refactorsense.maxParameters": {
+          "type": "number",
+          "default": 4,
+          "description": "RS-Q06: maximum allowed method parameters."
+        },
+        "refactorsense.maxComplexity": {
+          "type": "number",
+          "default": 10,
+          "description": "RS-Q07: maximum allowed cyclomatic complexity."
+        }
+      }
+    }
   },
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",

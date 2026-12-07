@@ -26,11 +26,11 @@ Rules for every task: write the failing test first (red), make it pass (green), 
 - [x] 3.5 RS-Q02 method length
 
 ## Milestone 4: Gate and Run wrapper
-- [ ] 4.1 Gate evaluator with boundary tests (exactly min, one below, none, all, disabled rules, parse error)
-- [ ] 4.2 Loader for the active Java file
-- [ ] 4.3 `refactorsense.run` command: parse, check, gate (no panel yet, use the Output channel)
-- [ ] 4.4 Runner: start `java File.java` in a terminal only when allowed
-- [ ] 4.5 Logger (Output channel) with parse result, each rule and gate decision. This is the Debugging interface
+- [x] 4.1 Gate evaluator with boundary tests (exactly min, one below, none, all, disabled rules, parse error)
+- [x] 4.2 Loader for the active Java file
+- [x] 4.3 `refactorsense.run` command: parse, check, gate (no panel yet, use the Output channel)
+- [x] 4.4 Runner: start `java File.java` in a terminal only when allowed
+- [x] 4.5 Logger (Output channel) with parse result, each rule and gate decision. This is the Debugging interface
 
 ## Milestone 5: Side panel UI
 - [ ] 5.1 Webview view with Allowed or Blocked header and X of N passed
