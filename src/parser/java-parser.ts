@@ -62,9 +62,17 @@ function ensureRuntimeInit(): Promise<void> {
   if (!runtimeInitPromise) {
     // Capture the core WASM path now, before any async gap.
     const coreWasm = paths.coreWasmPath;
+    // The bundled CJS build checks Module["locateFile"] — pass it on the
+    // module options object so the Emscripten runtime picks it up before
+    // it tries to resolve the WASM path via import.meta.url (which is
+    // undefined in a CJS bundle and causes "Received undefined").
     runtimeInitPromise = Parser.init({
-      locateFile: () => coreWasm,
-    });
+      locateFile(filename: string): string {
+        // The runtime asks for "web-tree-sitter.wasm" — return our path.
+        if (filename.endsWith('.wasm')) return coreWasm;
+        return filename;
+      },
+    } as object);
   }
   return runtimeInitPromise;
 }
