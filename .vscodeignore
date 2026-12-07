@@ -6,3 +6,5 @@ tsconfig.json
 eslint.config.js
 .gitignore
 docs/**
+npm-install.log
+*.vsix
