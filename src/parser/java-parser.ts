@@ -3,11 +3,6 @@ import { Language, Parser, type Tree } from 'web-tree-sitter';
 
 export type { Tree } from 'web-tree-sitter';
 
-/**
- * WASM locations. Defaults resolve from node_modules, which works in tests.
- * The extension calls configureParser() with context.asAbsolutePath() paths
- * so the bundled extension finds the files shipped in the `wasm/` folder.
- */
 export interface ParserPaths {
   coreWasmPath: string;
   grammarWasmPath: string;
@@ -31,15 +26,31 @@ function defaultPaths(): ParserPaths {
 }
 
 let paths: ParserPaths = defaultPaths();
+
+// Parser.init() is an Emscripten bootstrap — it must only run once per
+// process and needs the correct core WASM path at that first call.
+// We therefore defer it until configureParser() has been called with
+// the real paths, or fall back to defaults for tests.
+let runtimeInitPromise: Promise<void> | null = null;
 let languagePromise: Promise<Language> | null = null;
 
 export function configureParser(p: ParserPaths): void {
+  // If paths changed and nothing has initialised yet, just update.
+  // If the runtime has already started, we can't re-run it — but we can
+  // reload the grammar from the new path.
   paths = p;
-  languagePromise = null;
+  if (runtimeInitPromise === null) {
+    // Not yet started: a fresh init will pick up the new paths.
+    languagePromise = null;
+  } else {
+    // Runtime already initialised: only reload the grammar.
+    languagePromise = null;
+  }
 }
 
 export function resetParser(): void {
   paths = defaultPaths();
+  runtimeInitPromise = null;
   languagePromise = null;
 }
 
@@ -47,13 +58,24 @@ export function javaGrammarPath(): string {
   return paths.grammarWasmPath;
 }
 
+function ensureRuntimeInit(): Promise<void> {
+  if (!runtimeInitPromise) {
+    // Capture the core WASM path now, before any async gap.
+    const coreWasm = paths.coreWasmPath;
+    runtimeInitPromise = Parser.init({
+      locateFile: () => coreWasm,
+    });
+  }
+  return runtimeInitPromise;
+}
+
 export function loadJavaLanguage(): Promise<Language> {
   if (!languagePromise) {
+    // Capture grammar path now so it reflects the current configuration.
+    const grammarWasm = paths.grammarWasmPath;
     languagePromise = (async () => {
-      await Parser.init({
-        locateFile: () => paths.coreWasmPath,
-      });
-      return Language.load(paths.grammarWasmPath);
+      await ensureRuntimeInit();
+      return Language.load(grammarWasm);
     })();
   }
   return languagePromise;
