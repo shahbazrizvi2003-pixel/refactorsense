@@ -11,7 +11,7 @@ Rules for every task: write the failing test first (red), make it pass (green), 
 ## Milestone 1: Project setup
 - [ ] 1.1 Scaffold the extension (package.json, tsconfig, esbuild, lint). Verify: "Hello" command runs in VS Code
 - [ ] 1.2 Package a `.vsix` and install it in Kiro. Verify: the command appears in Kiro (do this early, it is the biggest risk)
-- [ ] 1.3 Set up Vitest and one passing sample test
+- [x] 1.3 Set up Vitest and one passing sample test
 
 ## Milestone 2: Parser
 - [ ] 2.1 Load web-tree-sitter and the Java WASM grammar. Verify: a test parses a small class
