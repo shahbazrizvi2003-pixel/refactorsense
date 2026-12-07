@@ -33,11 +33,11 @@ Rules for every task: write the failing test first (red), make it pass (green), 
 - [x] 4.5 Logger (Output channel) with parse result, each rule and gate decision. This is the Debugging interface
 
 ## Milestone 5: Side panel UI
-- [ ] 5.1 Webview view with Allowed or Blocked header and X of N passed
-- [ ] 5.2 Passed and Failed lists with rule ID, reason, line
-- [ ] 5.3 Click a failure to jump to the line
-- [ ] 5.4 Show parse error state and "not a Java file" state
-- [ ] 5.5 Light and dark theme check
+- [x] 5.1 Webview view with Allowed or Blocked header and X of N passed
+- [x] 5.2 Passed and Failed lists with rule ID, reason, line
+- [x] 5.3 Click a failure to jump to the line
+- [x] 5.4 Show parse error state and "not a Java file" state
+- [x] 5.5 Light and dark theme check
 
 ## Milestone 6: Remaining rules
 - [ ] 6.1 RS-Q01 nesting depth
