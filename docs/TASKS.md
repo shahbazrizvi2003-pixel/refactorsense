@@ -19,7 +19,7 @@ Rules for every task: write the failing test first (red), make it pass (green), 
 - [x] 2.3 Make sure the WASM loads when bundled and inside the editor (not only in tests)
 
 ## Milestone 3: Rule framework and first rules
-- [ ] 3.1 Define Rule, Finding, RuleResult and the registry
+- [x] 3.1 Define Rule, Finding, RuleResult and the registry
 - [ ] 3.2 RS-P01 string concatenation in a loop (tests first)
 - [ ] 3.3 RS-Q03 empty catch block
 - [ ] 3.4 RS-Q06 parameter count
