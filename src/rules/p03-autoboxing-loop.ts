@@ -55,7 +55,7 @@ function walkLoopBody(node: Node, wrapperVars: Set<string>, findings: Finding[])
     return;
   }
   if (LOOP_TYPES.has(node.type)) {
-    walkLoopBody(node, wrapperVars, findings);
+    walkTree(node, wrapperVars, findings);
     return;
   }
   for (let i = 0; i < node.childCount; i++) {

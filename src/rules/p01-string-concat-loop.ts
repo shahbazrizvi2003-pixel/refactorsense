@@ -61,12 +61,11 @@ function walkLoopBody(node: Node, findings: Finding[]): void {
       column: node.startPosition.column,
       message: 'String concatenation inside a loop — use StringBuilder instead',
     });
-    // Don't recurse into the concat node; already reported.
     return;
   }
-  // Don't descend into nested loops — they will be visited as top-level loops.
+  // For nested loops, hand off to walkTree so they are treated as top-level.
   if (LOOP_TYPES.has(node.type)) {
-    walkLoopBody(node, findings);
+    walkTree(node, findings);
     return;
   }
   for (let i = 0; i < node.childCount; i++) {

@@ -27,9 +27,8 @@ function walkLoopBody(node: Node, findings: Finding[]): void {
     });
     return;
   }
-  // Don't descend into nested loops — they are visited as top-level loops
   if (LOOP_TYPES.has(node.type)) {
-    walkLoopBody(node, findings);
+    walkTree(node, findings);
     return;
   }
   for (let i = 0; i < node.childCount; i++) {
