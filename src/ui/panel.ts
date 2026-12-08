@@ -187,8 +187,8 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
   </div>
 
   <div class="btn-row">
-    <button id="btn-run" onclick="runCurrent()">&#9654;&nbsp; Run Current File</button>
-    <button id="btn-open" class="secondary" onclick="openAndRun()">&#128194;&nbsp; Open &amp; Run</button>
+    <button id="btn-run">&#9654;&nbsp; Run Current File</button>
+    <button id="btn-open" class="secondary">&#128194;&nbsp; Open &amp; Run</button>
   </div>
 
   <div id="header" class="idle">Open a Java file and press Run</div>
@@ -221,25 +221,28 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     const rulesList = document.getElementById('rules-list');
 
     // ── Button handlers ─────────────────────────────────────────────
-    function runCurrent() {
+    document.getElementById('btn-run').addEventListener('click', function() {
       header.className = 'running';
       header.textContent = 'Analysing current file\u2026';
       errorBox.style.display = 'none';
       results.innerHTML = '';
       vscode.postMessage({ type: 'runCurrent' });
-    }
+    });
 
-    function openAndRun() {
+    document.getElementById('btn-open').addEventListener('click', function() {
       header.className = 'running';
       header.textContent = 'Opening file\u2026';
       errorBox.style.display = 'none';
       results.innerHTML = '';
       vscode.postMessage({ type: 'openAndRun' });
-    }
+    });
 
     function jumpTo(line) {
       vscode.postMessage({ type: 'jumpToLine', line });
     }
+
+    function runCurrent() {}  // kept for safety, not used
+    function openAndRun() {} // kept for safety, not used
 
     // ── HTML helpers ─────────────────────────────────────────────────
     function esc(s) {
@@ -276,7 +279,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
         html += '<div class="section-title">&#10007; Failed (' + failed.length + ') \u2014 click to jump</div>';
         for (const r of failed) {
           for (const f of r.findings) {
-            html += '<div class="finding failed" onclick="jumpTo(' + f.line + ')" title="Click to jump to line ' + f.line + '">';
+            html += '<div class="finding failed" data-line="' + f.line + '" title="Click to jump to line ' + f.line + '">';
             html += '<span class="badge">' + esc(r.ruleId) + '</span>';
             html += '<div class="detail">';
             html += '<div>' + esc(f.message) + '</div>';
@@ -297,6 +300,13 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       }
 
       results.innerHTML = html;
+      // Attach click handlers to all findings via event delegation
+      results.querySelectorAll('.finding.failed').forEach(function(el) {
+        el.addEventListener('click', function() {
+          const line = parseInt(el.getAttribute('data-line') || '0', 10);
+          if (line > 0) vscode.postMessage({ type: 'jumpToLine', line: line });
+        });
+      });
       // Hide the static rule list once results are showing
       rulesList.style.display = 'none';
     }
