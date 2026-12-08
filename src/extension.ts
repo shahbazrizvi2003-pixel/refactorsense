@@ -64,7 +64,7 @@ export function activate(context: vscode.ExtensionContext): void {
       try {
         tree = await parseJava(doc.source);
       } catch (err) {
-        const msg = `Parser failed: ${err instanceof Error ? err.message : String(err)}`;
+        const msg = `Parser failed: ${err instanceof Error ? err.stack : String(err)}`;
         log(msg);
         vscode.window.showErrorMessage(msg);
         return;

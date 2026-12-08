@@ -2,7 +2,7 @@
   "name": "refactorsense",
   "displayName": "RefactorSense",
   "description": "Checks Java code against test cases before it runs.",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "publisher": "se06",
   "license": "UNLICENSED",
   "repository": {
@@ -76,7 +76,7 @@
     }
   },
   "scripts": {
-    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
+    "build": "node esbuild.config.js",
     "typecheck": "tsc --noEmit",
     "vscode:prepublish": "npm run build",
     "package": "vsce package --allow-missing-repository",
