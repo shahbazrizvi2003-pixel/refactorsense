@@ -2,9 +2,12 @@ src/**
 test/**
 node_modules/**
 esbuild.js
+esbuild.config.js
 tsconfig.json
 eslint.config.js
 .gitignore
+.vscode/**
 docs/**
 npm-install.log
+CLAUDE.md
 *.vsix
