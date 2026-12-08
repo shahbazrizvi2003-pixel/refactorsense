@@ -1,18 +1,31 @@
 {
   "name": "refactorsense",
   "displayName": "RefactorSense",
-  "description": "Checks Java code against test cases before it runs.",
+  "description": "Static analysis tool for Java — checks 10 code-quality and performance rules before running your program. Developed by Shahbaz Rizvi, SE06, UIT University.",
   "version": "0.0.3",
   "publisher": "se06",
+  "author": {
+    "name": "Shahbaz Rizvi",
+    "email": "shahbazrizvi2003@gmail.com"
+  },
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
     "url": "https://github.com/shahbazrizvi2003-pixel/refactorsense"
   },
+  "keywords": [
+    "java",
+    "static analysis",
+    "code quality",
+    "linter",
+    "refactoring"
+  ],
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
+    "Linters",
+    "Programming Languages",
     "Other"
   ],
   "main": "./dist/extension.js",

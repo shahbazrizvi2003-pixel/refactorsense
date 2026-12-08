@@ -80,6 +80,33 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       padding: 10px;
     }
 
+    #branding {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 4px 10px;
+      border-bottom: 1px solid var(--vscode-panel-border, #444);
+      margin-bottom: 10px;
+    }
+    #branding .logo {
+      font-size: 1.5em;
+      line-height: 1;
+    }
+    #branding .title-block {
+      flex: 1;
+    }
+    #branding .title-block h1 {
+      font-size: 1em;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--vscode-foreground);
+    }
+    #branding .title-block .subtitle {
+      font-size: 0.72em;
+      color: var(--vscode-descriptionForeground);
+      margin-top: 1px;
+    }
+
     #header {
       padding: 8px 10px;
       border-radius: 4px;
@@ -156,12 +183,29 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       font-size: 0.9em;
       display: none;
     }
+
+    #footer {
+      margin-top: 16px;
+      padding-top: 8px;
+      border-top: 1px solid var(--vscode-panel-border, #444);
+      font-size: 0.7em;
+      color: var(--vscode-descriptionForeground);
+      text-align: center;
+    }
   </style>
 </head>
 <body>
-  <div id="header" class="idle">RefactorSense — run a Java file to see results</div>
+  <div id="branding">
+    <div class="logo">&#9881;</div>
+    <div class="title-block">
+      <h1>RefactorSense</h1>
+      <div class="subtitle">Java Static Analyser &nbsp;&bull;&nbsp; SE06, UIT University</div>
+    </div>
+  </div>
+  <div id="header" class="idle">Open a Java file and run RefactorSense: Run</div>
   <div id="error-box"></div>
   <div id="results"></div>
+  <div id="footer">Developed by Shahbaz Rizvi &nbsp;&bull;&nbsp; Supervisor: Dr. Farrukh Waheed</div>
 
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
