@@ -3,8 +3,7 @@
 **Java static analyser for Kiro and VS Code**  
 Checks 10 code-quality and performance rules before running your Java file.
 
-Developed by **Shahbaz Rizvi** — SE06, UIT University  
-Supervisor: Dr. Farrukh Waheed
+Developed by **Shahbaz Rizvi**
 
 ---
 

@@ -1,5 +1,5 @@
 # RefactorSense — Demo Script
-**SE06 | UIT University | Supervisor: Dr. Farrukh Waheed**  
+**SE06 | UIT University**  
 Developer: Shahbaz Rizvi
 
 ---

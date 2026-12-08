@@ -182,7 +182,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     <div class="logo">&#9881;</div>
     <div>
       <h1>RefactorSense</h1>
-      <div class="sub">Java Static Analyser &bull; SE06, UIT University</div>
+      <div class="sub">Java Static Analyser</div>
     </div>
   </div>
 
@@ -210,7 +210,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
   </div>
 
   <div id="footer">
-    Developed by Shahbaz Rizvi &bull; Supervisor: Dr. Farrukh Waheed
+    Developed by Shahbaz Rizvi
   </div>
 
   <script nonce="${nonce}">
