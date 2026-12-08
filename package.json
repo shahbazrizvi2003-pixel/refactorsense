@@ -2,9 +2,9 @@
   "name": "refactorsense",
   "displayName": "RefactorSense",
   "description": "Static analysis tool for Java — checks 10 performance and code-quality rules before running your program.",
-  "version": "0.0.6",
+  "version": "1.2.0",
   "icon": "icon.png",
-  "publisher": "se06",
+  "publisher": "ShahbazRizvi",
   "author": {
     "name": "Shahbaz Rizvi",
     "email": "shahbazrizvi2003@gmail.com"
