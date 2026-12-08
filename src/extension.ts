@@ -12,19 +12,25 @@ import { RefactorSensePanel } from './ui/panel';
 import type { RuleResult } from './rules/rule';
 
 export function activate(context: vscode.ExtensionContext): void {
-  // Point the parser at the WASM files shipped inside the extension package.
-  configureParser({
-    coreWasmPath: vscode.Uri.joinPath(
-      context.extensionUri,
-      'wasm',
-      'web-tree-sitter.wasm'
-    ).fsPath,
-    grammarWasmPath: vscode.Uri.joinPath(
-      context.extensionUri,
-      'wasm',
-      'tree-sitter-java.wasm'
-    ).fsPath,
-  });
+  // Wrap parser config in try/catch — a bad path at startup must not crash
+  // the whole extension host (which causes the F5 window to close instantly).
+  try {
+    configureParser({
+      coreWasmPath: vscode.Uri.joinPath(
+        context.extensionUri,
+        'wasm',
+        'web-tree-sitter.wasm'
+      ).fsPath,
+      grammarWasmPath: vscode.Uri.joinPath(
+        context.extensionUri,
+        'wasm',
+        'tree-sitter-java.wasm'
+      ).fsPath,
+    });
+  } catch (err) {
+    // Log but don't crash — the error will surface when Run is invoked.
+    console.error('[RefactorSense] configureParser failed:', err);
+  }
 
   // Register the side panel
   const panel = new RefactorSensePanel(context.extensionUri);
