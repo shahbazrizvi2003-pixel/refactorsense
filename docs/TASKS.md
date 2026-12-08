@@ -40,12 +40,12 @@ Rules for every task: write the failing test first (red), make it pass (green), 
 - [x] 5.5 Light and dark theme check
 
 ## Milestone 6: Remaining rules
-- [ ] 6.1 RS-Q01 nesting depth
-- [ ] 6.2 RS-Q07 cyclomatic complexity
-- [ ] 6.3 RS-Q04 unused imports
-- [ ] 6.4 RS-Q05 magic numbers
-- [ ] 6.5 RS-P02 contains() in a loop
-- [ ] 6.6 RS-P03 autoboxing in a loop
+- [x] 6.1 RS-Q01 nesting depth
+- [x] 6.2 RS-Q07 cyclomatic complexity
+- [x] 6.3 RS-Q04 unused imports
+- [x] 6.4 RS-Q05 magic numbers
+- [x] 6.5 RS-P02 contains() in a loop
+- [x] 6.6 RS-P03 autoboxing in a loop
 
 ## Milestone 7: Customization
 - [ ] 7.1 Settings contributions in package.json (minPassCount, disabledRules, thresholds)
