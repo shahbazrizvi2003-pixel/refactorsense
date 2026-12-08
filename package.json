@@ -60,6 +60,10 @@
         "command": "refactorsense.run",
         "title": "RefactorSense: Run",
         "icon": "$(play)"
+      },
+      {
+        "command": "refactorsense.openAndRun",
+        "title": "RefactorSense: Open File and Run"
       }
     ],
     "menus": {
