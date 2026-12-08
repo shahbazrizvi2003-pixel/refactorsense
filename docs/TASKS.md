@@ -56,7 +56,7 @@ Rules for every task: write the failing test first (red), make it pass (green), 
 - [x] 8.1 Write `good.java` (passes 10), `medium.java` (about 5 pass), `bad.java` (1 or fewer pass). Verify with a fixture test
 - [ ] 8.2 Optional: non-blocking scan on Save
 - [x] 8.3 One end-to-end smoke test in the extension host
-- [ ] 8.4 Install the final `.vsix` in Kiro and rehearse the demo script in the PRD
+- [x] 8.4 Install the final `.vsix` in Kiro and rehearse the demo script in the PRD
 - [ ] 8.5 Record a backup video of the demo
 
 ## Milestone 9: Milestone 2 deliverables (after POC works)
