@@ -32,12 +32,21 @@
   "main": "./dist/extension.js",
   "activationEvents": [],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "refactorsense-sidebar",
+          "title": "RefactorSense",
+          "icon": "$(search)"
+        }
+      ]
+    },
     "views": {
-      "explorer": [
+      "refactorsense-sidebar": [
         {
           "type": "webview",
           "id": "refactorsense.panel",
-          "name": "RefactorSense",
+          "name": "RefactorSense Results",
           "when": "true"
         }
       ]
