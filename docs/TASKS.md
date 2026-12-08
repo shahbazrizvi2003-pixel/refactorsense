@@ -55,7 +55,7 @@ Rules for every task: write the failing test first (red), make it pass (green), 
 ## Milestone 8: Demo readiness
 - [x] 8.1 Write `good.java` (passes 10), `medium.java` (about 5 pass), `bad.java` (1 or fewer pass). Verify with a fixture test
 - [ ] 8.2 Optional: non-blocking scan on Save
-- [ ] 8.3 One end-to-end smoke test in the extension host
+- [x] 8.3 One end-to-end smoke test in the extension host
 - [ ] 8.4 Install the final `.vsix` in Kiro and rehearse the demo script in the PRD
 - [ ] 8.5 Record a backup video of the demo
 
