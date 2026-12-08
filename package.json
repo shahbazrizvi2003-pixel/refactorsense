@@ -2,7 +2,8 @@
   "name": "refactorsense",
   "displayName": "RefactorSense",
   "description": "Static analysis tool for Java — checks 10 code-quality and performance rules before running your program. Developed by Shahbaz Rizvi, SE06, UIT University.",
-  "version": "0.0.4",
+  "version": "0.0.5",
+  "icon": "icon.png",
   "publisher": "se06",
   "author": {
     "name": "Shahbaz Rizvi",
