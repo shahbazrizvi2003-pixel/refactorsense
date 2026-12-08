@@ -26,9 +26,9 @@ describe('RS-P01 string concatenation in a loop', () => {
   it('reports line numbers pointing inside the loop body', async () => {
     const findings = await check('p01-bad.java');
     const lines = findings.map(f => f.line);
-    // line 5: result = result + "x"   line 10: other += "y"
-    expect(lines).toContain(5);
-    expect(lines).toContain(10);
+    // line 6: result = result + "x"   line 11: other += "y"
+    expect(lines).toContain(6);
+    expect(lines).toContain(11);
   });
 
   it('passes clean code using StringBuilder', async () => {
