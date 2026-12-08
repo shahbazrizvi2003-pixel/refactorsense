@@ -48,12 +48,12 @@ Rules for every task: write the failing test first (red), make it pass (green), 
 - [x] 6.6 RS-P03 autoboxing in a loop
 
 ## Milestone 7: Customization
-- [ ] 7.1 Settings contributions in package.json (minPassCount, disabledRules, thresholds)
-- [ ] 7.2 Read settings on every Run so changes apply without reload
-- [ ] 7.3 Test: changing minPassCount changes the gate result
+- [x] 7.1 Settings contributions in package.json (minPassCount, disabledRules, thresholds)
+- [x] 7.2 Read settings on every Run so changes apply without reload
+- [x] 7.3 Test: changing minPassCount changes the gate result
 
 ## Milestone 8: Demo readiness
-- [ ] 8.1 Write `good.java` (passes 10), `medium.java` (about 5 pass), `bad.java` (1 or fewer pass). Verify with a fixture test
+- [x] 8.1 Write `good.java` (passes 10), `medium.java` (about 5 pass), `bad.java` (1 or fewer pass). Verify with a fixture test
 - [ ] 8.2 Optional: non-blocking scan on Save
 - [ ] 8.3 One end-to-end smoke test in the extension host
 - [ ] 8.4 Install the final `.vsix` in Kiro and rehearse the demo script in the PRD

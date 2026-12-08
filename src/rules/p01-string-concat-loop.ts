@@ -8,9 +8,7 @@ const LOOP_TYPES = new Set([
   'do_statement',
 ]);
 
-/**
- * Returns true if any node in the subtree rooted at `node` is a string literal.
- */
+/** Returns true if any node in the subtree is a string literal. */
 function containsStringLiteral(node: Node): boolean {
   if (node.type === 'string_literal') return true;
   for (let i = 0; i < node.childCount; i++) {
@@ -21,40 +19,68 @@ function containsStringLiteral(node: Node): boolean {
 }
 
 /**
- * Checks whether an assignment_expression is a string concatenation.
- *
- *  - `s += "x"`  → operator is `+=` and RHS contains a string literal
- *  - `s = s + "x"` → operator is `=` and RHS is a binary_expression with `+`
- *                     whose operands include a string literal
+ * Collects the names of all variables declared as type `String`.
+ * This lets us catch `s += i` where i is an int, which is still
+ * string concatenation if s is a String.
  */
-function isStringConcat(node: Node): boolean {
+function collectStringVars(node: Node, vars: Set<string>): void {
+  if (node.type === 'local_variable_declaration' || node.type === 'field_declaration') {
+    const typeNode = node.child(0);
+    if (typeNode?.text === 'String' || typeNode?.text === 'var') {
+      // For 'var' we can't know the type, but explicit String is safe
+      if (typeNode?.text === 'String') {
+        for (let i = 0; i < node.childCount; i++) {
+          const c = node.child(i);
+          if (c?.type === 'variable_declarator') {
+            const name = c.childForFieldName('name');
+            if (name) vars.add(name.text);
+          }
+        }
+      }
+    }
+  }
+  for (let i = 0; i < node.childCount; i++) {
+    const c = node.child(i);
+    if (c) collectStringVars(c, vars);
+  }
+}
+
+/**
+ * Returns true if this assignment is string concatenation:
+ * - `s += anything`  where s is a known String variable
+ * - `s += "literal"` even without type info
+ * - `s = s + "literal"` or `s = s + anything` where s is String
+ */
+function isStringConcat(node: Node, stringVars: Set<string>): boolean {
   if (node.type !== 'assignment_expression') return false;
 
   const op = node.childForFieldName('operator');
+  const left = node.childForFieldName('left');
   const right = node.childForFieldName('right');
-  if (!op || !right) return false;
+  if (!op || !left || !right) return false;
 
-  if (op.type === '+=' && containsStringLiteral(right)) return true;
+  const leftName = left.text;
+
+  if (op.type === '+=') {
+    // Flag if LHS is a known String variable OR RHS contains a string literal
+    if (stringVars.has(leftName) || containsStringLiteral(right)) return true;
+  }
 
   if (op.type === '=') {
-    // RHS must be a + binary_expression that includes a string literal
     if (
       right.type === 'binary_expression' &&
-      right.childForFieldName('operator')?.type === '+' &&
-      containsStringLiteral(right)
+      right.childForFieldName('operator')?.type === '+'
     ) {
-      return true;
+      // Flag if LHS is known String OR RHS contains a string literal
+      if (stringVars.has(leftName) || containsStringLiteral(right)) return true;
     }
   }
 
   return false;
 }
 
-/**
- * Walks the body of a loop node and collects string-concat findings.
- */
-function walkLoopBody(node: Node, findings: Finding[]): void {
-  if (isStringConcat(node)) {
+function walkLoopBody(node: Node, stringVars: Set<string>, findings: Finding[]): void {
+  if (isStringConcat(node, stringVars)) {
     findings.push({
       ruleId: 'RS-P01',
       line: node.startPosition.row + 1,
@@ -63,33 +89,27 @@ function walkLoopBody(node: Node, findings: Finding[]): void {
     });
     return;
   }
-  // For nested loops, hand off to walkTree so they are treated as top-level.
   if (LOOP_TYPES.has(node.type)) {
-    walkTree(node, findings);
+    walkTree(node, stringVars, findings);
     return;
   }
   for (let i = 0; i < node.childCount; i++) {
     const c = node.child(i);
-    if (c) walkLoopBody(c, findings);
+    if (c) walkLoopBody(c, stringVars, findings);
   }
 }
 
-/**
- * Top-level walk: finds loop nodes, then searches inside them.
- */
-function walkTree(node: Node, findings: Finding[]): void {
+function walkTree(node: Node, stringVars: Set<string>, findings: Finding[]): void {
   if (LOOP_TYPES.has(node.type)) {
-    // Walk the children of the loop (not the loop node itself, to avoid
-    // flagging the loop header).
     for (let i = 0; i < node.childCount; i++) {
       const c = node.child(i);
-      if (c) walkLoopBody(c, findings);
+      if (c) walkLoopBody(c, stringVars, findings);
     }
     return;
   }
   for (let i = 0; i < node.childCount; i++) {
     const c = node.child(i);
-    if (c) walkTree(c, findings);
+    if (c) walkTree(c, stringVars, findings);
   }
 }
 
@@ -98,8 +118,10 @@ export const p01StringConcatLoop: Rule = {
   title: 'No string concatenation in a loop',
   category: 'performance',
   check(tree, _source, _options) {
+    const stringVars = new Set<string>();
+    collectStringVars(tree.rootNode, stringVars);
     const findings: Finding[] = [];
-    walkTree(tree.rootNode, findings);
+    walkTree(tree.rootNode, stringVars, findings);
     return findings;
   },
 };

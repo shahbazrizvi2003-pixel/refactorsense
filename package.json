@@ -49,7 +49,24 @@
       },
       {
         "command": "refactorsense.run",
-        "title": "RefactorSense: Run"
+        "title": "RefactorSense: Run",
+        "icon": "$(play)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "refactorsense.run",
+          "when": "resourceLangId == java",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "refactorsense.run",
+        "key": "ctrl+shift+r",
+        "when": "resourceLangId == java"
       }
     ],
     "configuration": {
