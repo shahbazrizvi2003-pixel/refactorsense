@@ -30,7 +30,7 @@ describe('Python parser', () => {
 
 describe('Python rules — bad.py fails all rules', () => {
   it('every rule fails on bad.py', async () => {
-    const results = await runPythonRules('bad.py');
+    const results = await runPythonRules('py-all-rules-fail.py');
 
     console.log('\n── bad.py Python results ──');
     for (const r of results) {

@@ -8,9 +8,9 @@ import type { RuleResult } from '../../src/rules/rule';
 
 const fixtures = path.join(process.cwd(), 'test', 'fixtures');
 
-describe('Check.java rule verification', () => {
+describe('java-all-rules-check.java rule verification', () => {
   it('RS-P01, RS-Q03, RS-Q04, RS-Q05 fail — the other six pass', async () => {
-    const source = readFileSync(path.join(fixtures, 'Check.java'), 'utf8');
+    const source = readFileSync(path.join(fixtures, 'java-all-rules-check.java'), 'utf8');
     const tree = await parseJava(source);
 
     const results: RuleResult[] = registry.map(rule => {

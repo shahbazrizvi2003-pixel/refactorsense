@@ -8,9 +8,11 @@ function walk(node: Node, findings: PythonFinding[]): void {
     let hasType = false;
     for (let i = 0; i < node.childCount; i++) {
       const c = node.child(i);
-      if (c && c.type !== 'except' && c.type !== ':' && c.type !== 'block') {
-        hasType = true;
-      }
+      if (!c) continue;
+      // Skip keyword, colon, comment and body — anything else is an exception type
+      if (c.type === 'except' || c.type === ':' || c.type === 'block' ||
+          c.type === 'comment' || c.type === 'line_comment') continue;
+      hasType = true;
     }
     if (!hasType) {
       findings.push({

@@ -53,20 +53,20 @@ async function runPipeline(file: string) {
 
 describe('end-to-end smoke tests', () => {
   it('good.java: 10/10 pass, gate allows', async () => {
-    const gate = await runPipeline('good.java');
+    const gate = await runPipeline('java-all-rules-pass.java');
     expect(gate.allowed).toBe(true);
     expect(gate.passedCount).toBe(10);
     expect(gate.parseError).toBeUndefined();
   });
 
   it('bad.java: 0 or 1 pass, gate blocks', async () => {
-    const gate = await runPipeline('bad.java');
+    const gate = await runPipeline('java-all-rules-fail.java');
     expect(gate.allowed).toBe(false);
     expect(gate.passedCount).toBeLessThanOrEqual(1);
   });
 
   it('medium.java: 2–8 pass, gate allows', async () => {
-    const gate = await runPipeline('medium.java');
+    const gate = await runPipeline('java-some-rules-fail.java');
     expect(gate.allowed).toBe(true);
     expect(gate.passedCount).toBeGreaterThanOrEqual(2);
     expect(gate.passedCount).toBeLessThanOrEqual(8);
@@ -79,7 +79,7 @@ describe('end-to-end smoke tests', () => {
   });
 
   it('Check.java: RS-P01/Q03/Q04/Q05 fail, 6 pass, gate allows', async () => {
-    const gate = await runPipeline('Check.java');
+    const gate = await runPipeline('java-all-rules-check.java');
     expect(gate.allowed).toBe(true);
     expect(gate.passedCount).toBe(6);
     const failedIds = gate.results.filter(r => !r.passed).map(r => r.ruleId);

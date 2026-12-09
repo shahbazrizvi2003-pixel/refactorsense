@@ -25,7 +25,7 @@ async function runAllRules(file: string) {
 
 describe('demo fixture files', () => {
   it('good.java passes all 10 rules', async () => {
-    const results = await runAllRules('good.java');
+    const results = await runAllRules('java-all-rules-pass.java');
     const failed = results.filter(r => !r.passed);
     if (failed.length > 0) {
       console.log('Failed rules:', failed.map(r => `${r.ruleId}: ${r.findings[0]?.message}`));
@@ -37,7 +37,7 @@ describe('demo fixture files', () => {
   });
 
   it('bad.java passes at most 1 rule (gate blocks)', async () => {
-    const results = await runAllRules('bad.java');
+    const results = await runAllRules('java-all-rules-fail.java');
     const passed = results.filter(r => r.passed);
     if (passed.length > 1) {
       console.log('Passed rules:', passed.map(r => r.ruleId));
@@ -48,7 +48,7 @@ describe('demo fixture files', () => {
   });
 
   it('medium.java passes between 2 and 8 rules (gate allows)', async () => {
-    const results = await runAllRules('medium.java');
+    const results = await runAllRules('java-some-rules-fail.java');
     const passed = results.filter(r => r.passed);
     console.log('medium.java passed:', passed.map(r => r.ruleId).join(', '));
     expect(passed.length).toBeGreaterThanOrEqual(2);
