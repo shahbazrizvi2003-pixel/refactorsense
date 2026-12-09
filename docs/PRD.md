@@ -5,17 +5,17 @@ Status: Milestone 2 POC. Gate rule (minimum 2 passed), tree-sitter and rule sele
 
 ## 1. Overview
 
-RefactorSense is an extension for the VS Code family of editors (VS Code, Kiro, Cursor, Windsurf). When the developer clicks **RefactorSense: Run**, the extension checks the open Java file against **10 defined test cases before the code executes**. The side panel shows which test cases passed and which failed. The code runs only if enough test cases pass.
+RefactorSense is an extension for the VS Code family of editors (VS Code, Kiro, Cursor, Windsurf). When the developer clicks **RefactorSense: Run**, the extension checks the open Java **or Python** file against **18 defined rules before the code executes** (10 for Java, 8 for Python). The side panel shows which rules passed and which failed. The code runs only if enough rules pass.
 
-This POC is the shortest working path of the full project: load code, parse it, apply rules, show findings in the UI, and gate execution.
+This POC is the shortest working path of the full project: load code, parse it, apply rules, show findings in the UI, and gate execution. Both Java and Python are supported.
 
 ## 2. Goals
 
 1. Build one extension that installs and works in Kiro (demo editor) and VS Code (backup).
-2. Parse Java code into an AST with tree-sitter.
-3. Implement all 10 test cases so the result depends on the real code.
-4. Block execution when fewer than the minimum number of test cases pass.
-5. Show every test case as passed or failed, with reason and line number, in a side panel.
+2. Parse Java and Python code into an AST with tree-sitter.
+3. Implement 10 Java rules and 8 Python rules so the result depends on the real code.
+4. Block execution when fewer than the minimum number of rules pass.
+5. Show every rule as passed or failed, with reason and line number, in a side panel.
 6. Provide the three interfaces required by the Milestone 2 rubric: Wrapper, Customization, Debugging.
 7. Build test-first (red, green, refactor), as the supervisor requested.
 
