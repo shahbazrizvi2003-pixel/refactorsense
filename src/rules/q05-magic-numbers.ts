@@ -3,6 +3,20 @@ import type { Finding, Rule } from './rule';
 
 const ALLOWED = new Set(['0', '1', '-1']);
 
+/**
+ * Normalises a numeric literal to its base value so suffix variants like
+ * 0L, 1L, -1L, 0.0, 1.0, 0.0f are treated the same as 0, 1, -1.
+ */
+function normalise(raw: string): string {
+  // Strip long suffix: 0L → 0, 1L → 1
+  let s = raw.replace(/[lL]$/, '');
+  // Strip float suffix: 0.0f → 0.0
+  s = s.replace(/[fF]$/, '');
+  // Strip trailing .0: 0.0 → 0, 1.0 → 1
+  s = s.replace(/\.0+$/, '');
+  return s;
+}
+
 /** Returns true if this numeric literal node is inside a static final field declaration. */
 function isInsideConstant(node: Node): boolean {
   let cur: Node | null = node.parent;
@@ -55,7 +69,10 @@ function walk(node: Node, findings: Finding[]): void {
       value = `-${raw}`;
     }
 
-    if (!ALLOWED.has(value) && !ALLOWED.has(raw)) {
+    const normValue = normalise(value);
+    const normRaw   = normalise(raw);
+
+    if (!ALLOWED.has(normValue) && !ALLOWED.has(normRaw)) {
       // Skip if inside a static final constant
       if (!isInsideConstant(node)) {
         findings.push({

@@ -27,6 +27,23 @@ describe('RS-Q05 magic numbers', () => {
     expect(findings).toEqual([]);
   });
 
+  it('allows 0L, 1L, -1L, 0.0, 1.0 — they are just zero and one', async () => {
+    const source = `public class T {
+      public static void main(String[] args) {
+        long a = 0L;
+        long b = 1L;
+        long c = -1L;
+        double x = 0.0;
+        double y = 1.0;
+        int z = 0;
+        int w = 1;
+      }
+    }`;
+    const tree = await parseJava(source);
+    const findings = q05MagicNumbers.check(tree, source, {});
+    expect(findings).toEqual([]);
+  });
+
   it('does not flag numbers inside static final declarations', async () => {
     const source = `
       public class T {
