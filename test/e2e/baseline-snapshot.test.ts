@@ -96,11 +96,12 @@ describe('baseline snapshot: samples/java', () => {
     expect(r.failed).toEqual(['RS-Q05']);
   });
 
-  it('TrapFalseAlarms.java   7/10  BUG: P02 Q02 Q05 false positives', async () => {
-    // KNOWN BUGS: Set.contains() flagged (1.5), day=3/case literals (1.10), main>30 lines (1.10)
+  it('TrapFalseAlarms.java   8/10  BUG: Q02 Q05 false positives remain', async () => {
+    // RS-P02 fixed in task 1.5 — Set.contains() no longer flagged.
+    // RS-Q02 (main > 30 lines) and RS-Q05 (day=3, case literals) still bugs — fixed in 1.10
     const r = await runJava(j('TrapFalseAlarms.java'));
-    expect(r.passed).toBe(7);
-    expect(r.failed).toEqual(['RS-P02','RS-Q02','RS-Q05'].sort());
+    expect(r.passed).toBe(8);
+    expect(r.failed).toEqual(['RS-Q02','RS-Q05'].sort());
   });
 
   it('AtTheLimits.java       8/10  BUG: Q01 Q05 false positives', async () => {
