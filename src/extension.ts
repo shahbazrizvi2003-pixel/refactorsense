@@ -233,24 +233,32 @@ export function activate(context: vscode.ExtensionContext): void {
         logSection('Python rule results');
 
         for (const rule of pythonRegistry) {
+          // 1.2: respect disabledRules — skip and exclude from total
+          if (config.disabledRules.includes(rule.id)) {
+            log(`${rule.id}: SKIPPED (disabled)`);
+            continue;
+          }
           try {
             const findings = rule.check(tree, source, config.ruleOptions);
             const passed = findings.length === 0;
-            pyResults.push({ ruleId: rule.id, title: rule.title, passed, findings });
+            // 1.3: carry category through from PythonRule
+            pyResults.push({ ruleId: rule.id, title: rule.title,
+                             category: rule.category, passed, findings });
             log(`${rule.id}: ${passed ? 'PASSED' : `FAILED (${findings.length})`}`);
             if (!passed) for (const f of findings) log(`  → line ${f.line}: ${f.message}`);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
-            pyResults.push({ ruleId: rule.id, title: rule.title, passed: false,
+            pyResults.push({ ruleId: rule.id, title: rule.title, category: rule.category,
+              passed: false,
               findings: [{ ruleId: rule.id, line: 0, column: 0, message: `Rule error: ${msg}` }] });
             log(`${rule.id}: ERROR — ${msg}`);
           }
         }
 
-        // Convert to RuleResult shape for the shared gate and panel
+        // 1.3: use actual category, not hardcoded 'quality'
         results = pyResults.map(r => ({
           ruleId: r.ruleId, title: r.title,
-          category: 'quality' as const,
+          category: r.category,
           passed: r.passed, findings: r.findings,
         }));
 

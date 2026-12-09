@@ -10,6 +10,7 @@ export interface PythonFinding {
 export interface PythonRuleResult {
   ruleId: string;
   title: string;
+  category: 'performance' | 'quality';
   passed: boolean;
   findings: PythonFinding[];
 }
@@ -24,5 +25,6 @@ export interface PythonRuleOptions {
 export interface PythonRule {
   id: string;
   title: string;
+  category: 'performance' | 'quality';
   check(tree: Tree, source: string, options: PythonRuleOptions): PythonFinding[];
 }

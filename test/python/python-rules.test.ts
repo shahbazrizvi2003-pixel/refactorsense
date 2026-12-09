@@ -15,7 +15,8 @@ async function runPythonRules(file: string) {
       maxNestingDepth: 3, maxFunctionLines: 30,
       maxParameters: 4,  maxComplexity: 10,
     });
-    return { ruleId: rule.id, title: rule.title, passed: findings.length === 0, findings };
+    return { ruleId: rule.id, title: rule.title, category: rule.category,
+             passed: findings.length === 0, findings };
   });
   return results;
 }

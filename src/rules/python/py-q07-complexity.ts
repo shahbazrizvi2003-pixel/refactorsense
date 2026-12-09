@@ -41,6 +41,7 @@ function walk(node: Node, max: number, findings: PythonFinding[]): void {
 export const pyQ07Complexity: PythonRule = {
   id: 'PY-Q07',
   title: 'Cyclomatic complexity limit',
+  category: 'quality',
   check(tree, _source, options: PythonRuleOptions) {
     const max = options.maxComplexity ?? 10;
     const findings: PythonFinding[] = [];

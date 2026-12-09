@@ -26,6 +26,7 @@ function walk(node: Node, depth: number, max: number, findings: PythonFinding[])
 export const pyQ01NestingDepth: PythonRule = {
   id: 'PY-Q01',
   title: 'Nesting depth limit',
+  category: 'quality',
   check(tree, _source, options: PythonRuleOptions) {
     const max = options.maxNestingDepth ?? 3;
     const findings: PythonFinding[] = [];

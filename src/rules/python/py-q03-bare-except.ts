@@ -32,6 +32,7 @@ function walk(node: Node, findings: PythonFinding[]): void {
 export const pyQ03BareExcept: PythonRule = {
   id: 'PY-Q03',
   title: 'No bare except clauses',
+  category: 'quality',
   check(tree, _source, _options) {
     const findings: PythonFinding[] = [];
     walk(tree.rootNode, findings);

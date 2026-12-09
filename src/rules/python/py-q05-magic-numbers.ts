@@ -48,6 +48,7 @@ function walk(node: Node, findings: PythonFinding[]): void {
 export const pyQ05MagicNumbers: PythonRule = {
   id: 'PY-Q05',
   title: 'No magic numbers',
+  category: 'quality',
   check(tree, _source, _options) {
     const findings: PythonFinding[] = [];
     walk(tree.rootNode, findings);

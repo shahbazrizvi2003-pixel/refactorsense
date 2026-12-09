@@ -41,6 +41,7 @@ function walk(node: Node, max: number, findings: PythonFinding[]): void {
 export const pyQ06ParameterCount: PythonRule = {
   id: 'PY-Q06',
   title: 'Parameter count limit',
+  category: 'quality',
   check(tree, _source, options: PythonRuleOptions) {
     const max = options.maxParameters ?? 4;
     const findings: PythonFinding[] = [];

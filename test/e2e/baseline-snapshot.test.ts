@@ -50,7 +50,8 @@ async function runPython(file: string): Promise<{ passed: number; failed: string
   const tree    = await parsePython(source);
   const results: PythonRuleResult[] = pythonRegistry.map(rule => {
     const findings = rule.check(tree, source, PY_OPTS);
-    return { ruleId: rule.id, title: rule.title, passed: findings.length === 0, findings };
+    return { ruleId: rule.id, title: rule.title, category: rule.category,
+             passed: findings.length === 0, findings };
   });
   return {
     passed: results.filter(r => r.passed).length,

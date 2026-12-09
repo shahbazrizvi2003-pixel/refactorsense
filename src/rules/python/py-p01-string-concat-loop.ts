@@ -76,6 +76,7 @@ function walkTree(node: Node, stringVars: Set<string>, findings: PythonFinding[]
 export const pyP01StringConcatLoop: PythonRule = {
   id: 'PY-P01',
   title: 'No string concatenation in a loop',
+  category: 'performance',
   check(tree, _source, _options) {
     const stringVars = new Set<string>();
     collectStringVars(tree.rootNode, stringVars);

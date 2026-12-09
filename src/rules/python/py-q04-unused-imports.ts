@@ -47,6 +47,7 @@ function collectUsedNames(node: Node, importLines: Set<number>, used: Set<string
 export const pyQ04UnusedImports: PythonRule = {
   id: 'PY-Q04',
   title: 'No unused imports',
+  category: 'quality',
   check(tree, _source, _options) {
     const imports = collectImports(tree.rootNode);
     if (!imports.length) return [];

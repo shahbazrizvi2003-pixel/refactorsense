@@ -26,6 +26,7 @@ function walk(node: Node, max: number, findings: PythonFinding[]): void {
 export const pyQ02FunctionLength: PythonRule = {
   id: 'PY-Q02',
   title: 'Function length limit',
+  category: 'quality',
   check(tree, _source, options: PythonRuleOptions) {
     const max = options.maxFunctionLines ?? 30;
     const findings: PythonFinding[] = [];
