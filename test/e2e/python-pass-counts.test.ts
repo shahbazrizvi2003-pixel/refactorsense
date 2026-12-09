@@ -28,7 +28,7 @@ describe('Python fixture pass counts', () => {
     const passed  = results.filter(r => r.passed).length;
     const failed  = results.filter(r => !r.passed).map(r => r.ruleId);
     console.log(`py-all-rules-pass.py: ${passed}/8 passed, failed: ${failed.join(', ') || 'none'}`);
-    expect(passed).toBeGreaterThanOrEqual(7); // at least 7 of 8
+    expect(passed).toBeGreaterThanOrEqual(7); // at least 7 of 8 — PY-Q05 false positive known, fixed in 1.10
     expect(runGate(results, 2).allowed).toBe(true);
   });
 

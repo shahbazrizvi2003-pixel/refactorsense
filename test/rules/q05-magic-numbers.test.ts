@@ -54,4 +54,28 @@ describe('RS-Q05 magic numbers', () => {
     const findings = q05MagicNumbers.check(tree, source, {});
     expect(findings).toEqual([]);
   });
+
+  it('1.10 does not flag case labels (D5 — false negative preferred)', async () => {
+    const source = `class T {
+  void m() {
+    int day = 3;
+    switch (day) {
+      case 1: break;
+      case 2: break;
+      case 3: break;
+      default: break;
+    }
+  }
+}`;
+    const tree = await parseJava(source);
+    const findings = q05MagicNumbers.check(tree, source, {});
+    // case 1, case 2, case 3 must NOT be flagged
+    // The only finding should be `day = 3` (D6 — local non-constant is flagged)
+    const caseLineNumbers = [5, 6, 7]; // lines of case 1, case 2, case 3
+    for (const f of findings) {
+      expect(caseLineNumbers, `line ${f.line} should not be flagged (case label)`).not.toContain(f.line);
+    }
+    // day = 3 on line 3 IS flagged
+    expect(findings.some(f => f.line === 3)).toBe(true);
+  });
 });

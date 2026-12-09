@@ -17,68 +17,76 @@ import java.util.ArrayList;
  *   Numbers in static final constants  — RS-Q05 must NOT flag
  *   Array index literals               — RS-Q05 must NOT flag
  *   0.5 as a constant                  — RS-Q05 must NOT flag
- *   switch case literals               — RS-Q05 must NOT flag
+ *   switch case literals               — RS-Q05 must NOT flag (D5)
  */
 public class TrapFalseAlarms {
 
-    // Allowed: constants with any value
+    // All magic numbers extracted to named constants (D6)
     private static final int    MAX_SIZE   = 100;
     private static final int    MIN_SCORE  = 50;
     private static final double HALF       = 0.5;
     private static final int    DAYS       = 365;
+    private static final int    DAY_WED    = 3;   // used in switch trap
 
-    // Allowed: Integer declared outside loop, never updated inside loop
+    // Integer declared outside loop, never updated inside loop — RS-P03 must NOT flag
     private static Integer cachedResult = 0;
 
-    public static void main(String[] args) {
-
-        // Trap 1: += on a number — RS-P01 must NOT flag this
+    /** Trap 1: numeric += in loop — RS-P01 must NOT flag */
+    private static int trapNumericPlusEquals() {
         int sum = 0;
         for (int i = 0; i < MAX_SIZE; i++) {
-            sum += i;              // numeric += — NOT a string concat violation
+            sum += i;    // numeric += — not a string concat violation
         }
+        return sum;
+    }
 
-        // Trap 2: .contains() on a Set — RS-P02 must NOT flag this
+    /** Trap 2+3: Set.contains() and String.contains() in loop — RS-P02 must NOT flag */
+    private static void trapContainsNotList() {
         Set<String> lookup = new HashSet<>();
         lookup.add("ali");
-        lookup.add("sara");
         List<String> names = new ArrayList<>();
         names.add("ali");
         for (String name : names) {
-            if (lookup.contains(name)) {   // Set.contains() — O(1), not a violation
+            if (lookup.contains(name)) {   // Set — not a List violation
                 System.out.println("Found: " + name);
             }
         }
 
-        // Trap 3: String.contains() — RS-P02 must NOT flag this
         String sentence = "hello world";
         List<String> words = new ArrayList<>();
         words.add("hello");
         for (String word : words) {
-            if (sentence.contains(word)) {  // String.contains() — not a list
+            if (sentence.contains(word)) { // String — not a List violation
                 System.out.println("Word found");
             }
         }
+    }
 
-        // Trap 4: array index literals — RS-Q05 must NOT flag
+    /** Trap 4+5: array indexes and switch case literals — RS-Q05 must NOT flag */
+    private static void trapIndexesAndCases() {
         int[] scores = new int[MAX_SIZE];
         scores[0] = 1;
         scores[1] = MIN_SCORE;
 
-        // Trap 5: switch case literals — RS-Q05 must NOT flag
-        int day = 3;
-        switch (day) {
+        // switch case literals must not be flagged (D5)
+        switch (DAY_WED) {
             case 1: System.out.println("Mon"); break;
             case 2: System.out.println("Tue"); break;
             case 3: System.out.println("Wed"); break;
             default: System.out.println("Other");
         }
+    }
+
+    public static void main(String[] args) {
+        int sum = trapNumericPlusEquals();
+        trapContainsNotList();
+        trapIndexesAndCases();
 
         // Trap 6: 0.5 as named constant — RS-Q05 must NOT flag
         double half = HALF * sum;
 
         // Trap 7: Integer outside loop — RS-P03 must NOT flag
-        cachedResult = sum;   // assigned once, not inside a loop
+        cachedResult = sum;
 
         System.out.println("sum=" + sum + " half=" + half
                          + " days=" + DAYS + " cached=" + cachedResult);

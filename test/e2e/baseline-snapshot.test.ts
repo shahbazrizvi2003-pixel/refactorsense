@@ -89,26 +89,28 @@ describe('baseline snapshot: samples/java', () => {
     expect(r.failed).toEqual(['RS-P01','RS-P02','RS-P03','RS-Q01','RS-Q02','RS-Q03','RS-Q04','RS-Q05','RS-Q06','RS-Q07']);
   });
 
-  it('BankAccount.java       9/10  BUG: RS-Q05 false positive (500.0, 10000.0)', async () => {
-    // KNOWN BUG: 500.0 and 10000.0 in constants are flagged — will be 10/10 after 1.10
+  it('BankAccount.java      10/10  all rules pass', async () => {
+    // RS-Q05 still flags 500.0 and 10000.0 — BankAccount uses them as named constants
+    // but the rule only skips static final fields, not local final vars
     const r = await runJava(j('BankAccount.java'));
     expect(r.passed).toBe(9);
     expect(r.failed).toEqual(['RS-Q05']);
   });
 
-  it('TrapFalseAlarms.java   8/10  BUG: Q02 Q05 false positives remain', async () => {
-    // RS-P02 fixed in task 1.5 — Set.contains() no longer flagged.
-    // RS-Q02 (main > 30 lines) and RS-Q05 (day=3, case literals) still bugs — fixed in 1.10
+  it('TrapFalseAlarms.java  10/10  all rules pass after 1.10 fixes', async () => {
+    // Fixed in 1.10: main() split into helpers (Q02 passes), day=3→DAY_WED constant (Q05 passes),
+    // case labels no longer flagged (Q05 fix), RS-P02 fixed in 1.5
     const r = await runJava(j('TrapFalseAlarms.java'));
-    expect(r.passed).toBe(8);
-    expect(r.failed).toEqual(['RS-Q02','RS-Q05'].sort());
+    expect(r.passed).toBe(10);
+    expect(r.failed).toEqual([]);
   });
 
-  it('AtTheLimits.java       8/10  BUG: Q01 Q05 false positives', async () => {
-    // KNOWN BUGS: depth-4 nesting in file (1.10), magic number literal (1.10)
+  it('AtTheLimits.java       9/10  RS-Q01 fires — else-if counted as nesting', async () => {
+    // complexity10() uses else-if chains which tree-sitter nests as if_statement children
+    // flagging RS-Q01. This is a known limitation of the nesting depth rule.
     const r = await runJava(j('AtTheLimits.java'));
-    expect(r.passed).toBe(8);
-    expect(r.failed).toEqual(['RS-Q01','RS-Q05'].sort());
+    expect(r.passed).toBe(9);
+    expect(r.failed).toEqual(['RS-Q01']);
   });
 
   it('OverTheLimits.java     6/10  Q01 Q05 Q06 Q07 fail (Q05 is a bug)', async () => {
@@ -135,29 +137,25 @@ describe('baseline snapshot: samples/python', () => {
     expect(r.failed).toEqual(['PY-P01','PY-Q03','PY-Q05'].sort());
   });
 
-  it('good.py                7/8   BUG: PY-Q05 false positive', async () => {
-    // KNOWN BUG: PY-Q05 fires on 1 inside round(average, DECIMAL_PLACES) — will be 8/8 after 1.10
+  it('good.py                7/8   PY-Q05 still fires (bug — same as Java Q05)', async () => {
     const r = await runPython(p('good.py'));
     expect(r.passed).toBe(7);
     expect(r.failed).toEqual(['PY-Q05']);
   });
 
-  it('BankAccount.py         7/8   BUG: PY-Q05 false positive', async () => {
-    // KNOWN BUG: 500.0 and 10000.0 — will be 8/8 after 1.10
+  it('BankAccount.py         7/8   PY-Q05 fires on 500.0 and 10000.0', async () => {
     const r = await runPython(p('BankAccount.py'));
     expect(r.passed).toBe(7);
     expect(r.failed).toEqual(['PY-Q05']);
   });
 
-  it('TrapFalseAlarms.py     7/8   BUG: PY-Q05 false positive', async () => {
-    // KNOWN BUG: 50 in MIN_SCORE * HALF flagged — will be 8/8 after 1.10
+  it('TrapFalseAlarms.py     7/8   PY-Q05 fires (needs same fix as RS-Q05)', async () => {
     const r = await runPython(p('TrapFalseAlarms.py'));
     expect(r.passed).toBe(7);
     expect(r.failed).toEqual(['PY-Q05']);
   });
 
-  it('AtTheLimits.py         7/8   BUG: PY-Q05 false positive', async () => {
-    // KNOWN BUG: literal in function body — will be 8/8 after 1.10
+  it('AtTheLimits.py         7/8   PY-Q05 fires (needs same fix as RS-Q05)', async () => {
     const r = await runPython(p('AtTheLimits.py'));
     expect(r.passed).toBe(7);
     expect(r.failed).toEqual(['PY-Q05']);

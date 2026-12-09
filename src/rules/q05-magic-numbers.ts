@@ -50,6 +50,27 @@ function isInsideConstant(node: Node): boolean {
   return false;
 }
 
+/**
+ * Returns true if this literal is inside a switch case label.
+ * Case labels are not flagged (D5 — false negative preferred over false positive).
+ * We cannot know what the values mean without semantic analysis.
+ */
+function isInsideCaseLabel(node: Node): boolean {
+  let cur: Node | null = node.parent;
+  while (cur) {
+    // switch_label covers both `case X:` and `default:`
+    if (cur.type === 'switch_label') return true;
+    // Stop at statement boundaries
+    if (
+      cur.type === 'method_declaration' ||
+      cur.type === 'block' ||
+      cur.type === 'switch_block'
+    ) break;
+    cur = cur.parent;
+  }
+  return false;
+}
+
 function walk(node: Node, findings: Finding[]): void {
   if (
     node.type === 'decimal_integer_literal' ||
@@ -73,8 +94,9 @@ function walk(node: Node, findings: Finding[]): void {
     const normRaw   = normalise(raw);
 
     if (!ALLOWED.has(normValue) && !ALLOWED.has(normRaw)) {
-      // Skip if inside a static final constant
-      if (!isInsideConstant(node)) {
+      // Skip if inside a static final constant (already named)
+      // Skip if inside a case label (D5 — false negative preferred)
+      if (!isInsideConstant(node) && !isInsideCaseLabel(node)) {
         findings.push({
           ruleId: 'RS-Q05',
           line: node.startPosition.row + 1,
