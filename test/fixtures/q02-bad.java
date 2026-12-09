@@ -1,4 +1,4 @@
-public class Q02Bad {
+class Q02Bad {
     // This method has 32 lines in its body — exceeds default max of 30
     public void longMethod() {
         int a = 1;

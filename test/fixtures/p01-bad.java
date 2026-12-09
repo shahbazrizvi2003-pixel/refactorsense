@@ -1,5 +1,5 @@
 
-public class P01Bad {
+class P01Bad {
     public static void main(String[] args) {
         String result = "";
         for (int i = 0; i < 10; i++) {

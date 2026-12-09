@@ -1,4 +1,4 @@
-public class Q05Good {
+class Q05Good {
     // constants are allowed
     private static final int MAX_SPEED = 100;
     private static final double TAX_RATE = 0.15;

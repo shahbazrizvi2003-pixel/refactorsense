@@ -1,4 +1,4 @@
-public class P01Good {
+class P01Good {
     public static void main(String[] args) {
         // StringBuilder: no violation
         StringBuilder sb = new StringBuilder();

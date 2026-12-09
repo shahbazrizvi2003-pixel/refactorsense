@@ -1,4 +1,4 @@
-public class Q05Bad {
+class Q05Bad {
     public static void main(String[] args) {
         int speed = 42;           // magic number
         double tax = 0.15;        // magic number

@@ -1,7 +1,7 @@
 import java.util.List;
 import java.util.ArrayList;
 
-public class Check {
+class Check {
     public static void main(String[] args) {
         String s = "";
         for (int i = 0; i < 100; i++) {

@@ -1,7 +1,7 @@
 import java.util.List;
 import java.util.ArrayList;
 
-public class medium {
+class medium {
 
     // RS-Q06: PASS (3 params, under limit)
     public int add(int a, int b, int c) {

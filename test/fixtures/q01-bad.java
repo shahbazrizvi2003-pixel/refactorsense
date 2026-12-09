@@ -1,4 +1,4 @@
-public class Q01Bad {
+class Q01Bad {
     public void deepMethod() {
         if (true) {           // depth 1
             for (int i = 0; i < 10; i++) {  // depth 2

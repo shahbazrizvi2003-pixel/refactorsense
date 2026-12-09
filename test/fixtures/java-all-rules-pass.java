@@ -17,7 +17,7 @@ import java.util.Set;
  * RS-Q06 PASS: no method has more than 4 params
  * RS-Q07 PASS: complexity is low
  */
-public class good {
+class good {
 
     private static final int MAX_ITEMS = 10;
     private static final String PREFIX = "item-";

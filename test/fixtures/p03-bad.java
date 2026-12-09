@@ -1,4 +1,4 @@
-public class P03Bad {
+class P03Bad {
     public static void main(String[] args) {
         Integer sum = 0;                      // wrapper type
         for (int i = 0; i < 10; i++) {

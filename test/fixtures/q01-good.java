@@ -1,4 +1,4 @@
-public class Q01Good {
+class Q01Good {
     public void shallowMethod() {
         if (true) {              // depth 1
             for (int i = 0; i < 10; i++) {  // depth 2

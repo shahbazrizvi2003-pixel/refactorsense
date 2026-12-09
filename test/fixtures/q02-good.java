@@ -1,4 +1,4 @@
-public class Q02Good {
+class Q02Good {
     // 3 lines — well within limit
     public void shortMethod() {
         int a = 1;

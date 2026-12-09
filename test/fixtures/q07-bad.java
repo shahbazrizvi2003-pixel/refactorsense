@@ -1,4 +1,4 @@
-public class Q07Bad {
+class Q07Bad {
     // Complexity = 1 + 11 decision points = 12, exceeds 10
     public String classify(int n) {
         if (n < 0) {                    // +1

@@ -1,4 +1,4 @@
-public class P03Good {
+class P03Good {
     public static void main(String[] args) {
         int sum = 0;             // primitive — no autoboxing
         for (int i = 0; i < 10; i++) {

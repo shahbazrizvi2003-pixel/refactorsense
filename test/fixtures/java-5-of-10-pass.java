@@ -12,7 +12,7 @@ import java.io.IOException;     // RS-Q04: unused import
  *   FAIL: RS-Q06 (6 parameters)
  *   PASS: RS-P02, RS-P03, RS-Q01, RS-Q02, RS-Q07
  */
-public class java_5_of_10_pass {
+class java_5_of_10_pass {
 
     // RS-Q06: 6 parameters
     public static String format(String name, int marks, String grade,

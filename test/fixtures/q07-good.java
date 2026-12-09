@@ -1,4 +1,4 @@
-public class Q07Good {
+class Q07Good {
     // Complexity = 1 + 3 = 4, well within limit
     public String classify(int n) {
         if (n < 0) {        // +1

@@ -1,4 +1,4 @@
-public class Q06Good {
+class Q06Good {
     // exactly 4 parameters — at the limit, should pass
     public int add(int a, int b, int c, int d) {
         return a + b + c + d;

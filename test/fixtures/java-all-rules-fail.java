@@ -3,7 +3,7 @@ import java.util.ArrayList;
 import java.io.IOException;       // unused import (RS-Q04)
 import java.io.FileNotFoundException; // unused import (RS-Q04)
 
-public class bad {
+class bad {
 
     // RS-Q06: 6 parameters
     public int calculate(int a, int b, int c, int d, int e, int f) {

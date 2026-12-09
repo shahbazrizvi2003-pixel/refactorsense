@@ -1,4 +1,4 @@
-public class Q03Good {
+class Q03Good {
     public static void main(String[] args) {
         try {
             int x = Integer.parseInt("abc");

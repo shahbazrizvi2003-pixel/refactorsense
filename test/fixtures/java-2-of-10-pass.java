@@ -16,7 +16,7 @@ import java.io.FileNotFoundException; // RS-Q04: unused
  *   FAIL: RS-Q06 (6 parameters)
  *   PASS: RS-Q02, RS-Q07
  */
-public class java_2_of_10_pass {
+class java_2_of_10_pass {
 
     // RS-Q06: 6 parameters
     public int add(int a, int b, int c, int d, int e, int f) {

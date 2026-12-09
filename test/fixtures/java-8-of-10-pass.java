@@ -8,7 +8,7 @@ import java.util.ArrayList;
  *   FAIL: RS-Q03 (empty catch)
  *   PASS: RS-P02, RS-P03, RS-Q01, RS-Q02, RS-Q04, RS-Q05, RS-Q06, RS-Q07
  */
-public class java_8_of_10_pass {
+class java_8_of_10_pass {
 
     public static String buildReport(List<String> names) {
         String report = "";
