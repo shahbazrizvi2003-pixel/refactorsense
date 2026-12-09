@@ -67,10 +67,18 @@ export function activate(context: vscode.ExtensionContext): void {
     })
   );
 
-  // 5. Update status bar visibility based on active editor
+  // 5. Track the last active Java/Python editor so the panel button always
+  //    has a target even when the webview has stolen focus from the editor.
+  let lastJavaOrPythonEditor: vscode.TextEditor | undefined =
+    vscode.window.activeTextEditor?.document.languageId === 'java' ||
+    vscode.window.activeTextEditor?.document.languageId === 'python'
+      ? vscode.window.activeTextEditor
+      : undefined;
+
   context.subscriptions.push(
     vscode.window.onDidChangeActiveTextEditor(editor => {
-      if (editor?.document.languageId === 'java' || editor?.document.languageId === 'python') {
+      if (editor && (editor.document.languageId === 'java' || editor.document.languageId === 'python')) {
+        lastJavaOrPythonEditor = editor;
         statusBarItem.show();
       }
     })
@@ -108,7 +116,9 @@ export function activate(context: vscode.ExtensionContext): void {
       statusBarItem.text = '$(sync~spin) RefactorSense…';
 
       // 1. Load active file (Java or Python)
-      const editor = vscode.window.activeTextEditor;
+      // When the panel button is clicked the webview has focus, so
+      // activeTextEditor is undefined. Fall back to the last known editor.
+      const editor = vscode.window.activeTextEditor ?? lastJavaOrPythonEditor;
       if (!editor) {
         panel.post({ type: 'notJava' });
         statusBarItem.text = '$(search) RefactorSense';
