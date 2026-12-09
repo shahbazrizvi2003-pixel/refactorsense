@@ -4,17 +4,38 @@ import type { Finding, Rule } from './rule';
 /**
  * Collects the simple name from an import declaration.
  * e.g. "import java.util.ArrayList;" → "ArrayList"
- * Wildcard imports (import java.util.*) are skipped — we can't resolve them.
+ *
+ * Wildcard imports (import java.util.*) are SKIPPED — we cannot resolve which
+ * names they provide. Preferring false negative over false positive (D3).
+ * Static wildcard imports (import static java.lang.Math.*) are also skipped.
+ *
+ * Bug note: tree-sitter represents the * as a separate child node of type
+ * "asterisk", not as part of the path text. The old `text.endsWith('*')` check
+ * never triggered. We now check for an asterisk child directly.
  */
 function importSimpleName(node: Node): { name: string; line: number } | null {
-  // child(0) = "import" keyword, child(1) = scoped_identifier or identifier
-  const pathNode = node.child(1);
+  // Check every child for an asterisk node — that makes this a wildcard import
+  for (let i = 0; i < node.childCount; i++) {
+    const c = node.child(i);
+    if (c?.type === 'asterisk') return null; // wildcard — skip
+  }
+
+  // child(0) = "import" keyword (or "static" for static imports)
+  // Find the scoped_identifier or identifier that is the import path
+  let pathNode: Node | null = null;
+  for (let i = 0; i < node.childCount; i++) {
+    const c = node.child(i);
+    if (!c) continue;
+    if (c.type === 'scoped_identifier' || c.type === 'identifier') {
+      pathNode = c;
+    }
+  }
   if (!pathNode) return null;
+
   const text = pathNode.text.trim();
-  if (text.endsWith('*')) return null; // wildcard import — skip
   const parts = text.split('.');
   const name = parts[parts.length - 1];
-  if (!name) return null;
+  if (!name || name === '*') return null;
   return { name, line: node.startPosition.row + 1 };
 }
 

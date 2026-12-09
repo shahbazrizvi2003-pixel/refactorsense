@@ -26,4 +26,36 @@ describe('RS-Q04 unused imports', () => {
     const findings = await check('q04-good.java');
     expect(findings).toEqual([]);
   });
+
+  it('1.4 wildcard import that is used is not flagged', async () => {
+    const source = `import java.util.*;
+class T {
+  public static void main(String[] args) {
+    Set<String> s = new HashSet<>();
+  }
+}`;
+    const tree = await parseJava(source);
+    const findings = q04UnusedImports.check(tree, source, {});
+    expect(findings).toEqual([]);
+  });
+
+  it('1.4 wildcard import that is unused is not flagged (prefer false negative)', async () => {
+    const source = `import java.util.*;
+class T {
+  public static void main(String[] args) {}
+}`;
+    const tree = await parseJava(source);
+    const findings = q04UnusedImports.check(tree, source, {});
+    expect(findings).toEqual([]);
+  });
+
+  it('1.4 import static wildcard is not flagged', async () => {
+    const source = `import static java.lang.Math.*;
+class T {
+  double x = PI;
+}`;
+    const tree = await parseJava(source);
+    const findings = q04UnusedImports.check(tree, source, {});
+    expect(findings).toEqual([]);
+  });
 });
