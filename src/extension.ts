@@ -83,11 +83,15 @@ export function activate(context: vscode.ExtensionContext): void {
       );
     }),
 
-    // Open a Java file and run — triggered from the panel "Open & Run" button
+    // Open a Java or Python file and run — triggered from the panel "Open & Run" button
     vscode.commands.registerCommand('refactorsense.openAndRun', async () => {
       const uris = await vscode.window.showOpenDialog({
         canSelectMany: false,
-        filters: { 'Java files': ['java'] },
+        filters: {
+          'Java & Python files': ['java', 'py'],
+          'Java files': ['java'],
+          'Python files': ['py'],
+        },
         title: 'Select a Java file to analyse',
       });
       if (!uris || uris.length === 0) return;
