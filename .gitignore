@@ -3,3 +3,6 @@ dist/
 out/
 *.vsix
 .env
+__pycache__/
+*.pyc
+*.class
