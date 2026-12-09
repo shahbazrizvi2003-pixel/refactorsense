@@ -70,7 +70,7 @@
       "editor/title": [
         {
           "command": "refactorsense.run",
-          "when": "resourceLangId == java",
+          "when": "resourceLangId == java || resourceLangId == python",
           "group": "navigation"
         }
       ]
@@ -79,7 +79,7 @@
       {
         "command": "refactorsense.run",
         "key": "ctrl+shift+r",
-        "when": "resourceLangId == java"
+        "when": "resourceLangId == java || resourceLangId == python"
       }
     ],
     "configuration": {
@@ -92,7 +92,9 @@
         },
         "refactorsense.disabledRules": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "description": "Rule IDs to skip (e.g. [\"RS-P01\", \"RS-Q03\"])."
         },
@@ -137,6 +139,7 @@
   },
   "dependencies": {
     "tree-sitter-java": "^0.23.5",
+    "tree-sitter-python": "^0.25.0",
     "web-tree-sitter": "^0.27.2"
   }
 }

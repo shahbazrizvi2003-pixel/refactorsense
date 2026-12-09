@@ -1,16 +1,19 @@
 import * as vscode from 'vscode';
 import { configureParser } from './parser/java-parser';
+import { configurePythonParser } from './parser/python-parser';
 import { checkSyntax } from './parser/syntax-check';
 import { parseJava } from './parser/java-parser';
+import { parsePython } from './parser/python-parser';
 import { registry } from './rules/registry';
+import { pythonRegistry } from './rules/python/registry-python';
 import { runGate } from './gate/gate';
-import { loadActiveJavaFile } from './loader';
-import { runJavaFile } from './runner/runner';
+import { runJavaFile, runPythonFile } from './runner/runner';
 import { log, logSection, getLogger } from './logger';
 import { readConfig } from './config';
 import { RefactorSensePanel } from './ui/panel';
 import type { GateResult } from './gate/gate';
 import type { RuleResult } from './rules/rule';
+import type { PythonRuleResult } from './rules/python/rule-python';
 
 // Diagnostic collection for problem markers (squiggly underlines)
 let diagnosticCollection: vscode.DiagnosticCollection;
@@ -26,6 +29,11 @@ export function activate(context: vscode.ExtensionContext): void {
       ).fsPath,
       grammarWasmPath: vscode.Uri.joinPath(
         context.extensionUri, 'wasm', 'tree-sitter-java.wasm'
+      ).fsPath,
+    });
+    configurePythonParser({
+      grammarWasmPath: vscode.Uri.joinPath(
+        context.extensionUri, 'wasm', 'tree-sitter-python.wasm'
       ).fsPath,
     });
   } catch (err) {
@@ -50,10 +58,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerWebviewViewProvider(RefactorSensePanel.viewId, panel)
   );
 
-  // 4. Scan on Save — run automatically when a Java file is saved
+  // 4. Scan on Save — run automatically when a Java or Python file is saved
   context.subscriptions.push(
     vscode.workspace.onDidSaveTextDocument(doc => {
-      if (doc.languageId === 'java') {
+      if (doc.languageId === 'java' || doc.languageId === 'python') {
         vscode.commands.executeCommand('refactorsense.run');
       }
     })
@@ -62,7 +70,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // 5. Update status bar visibility based on active editor
   context.subscriptions.push(
     vscode.window.onDidChangeActiveTextEditor(editor => {
-      if (editor?.document.languageId === 'java') {
+      if (editor?.document.languageId === 'java' || editor?.document.languageId === 'python') {
         statusBarItem.show();
       }
     })
@@ -96,99 +104,144 @@ export function activate(context: vscode.ExtensionContext): void {
       panel.post({ type: 'running' });
       statusBarItem.text = '$(sync~spin) RefactorSense…';
 
-      // 1. Load active Java file
-      let doc: ReturnType<typeof loadActiveJavaFile>;
-      try {
-        doc = loadActiveJavaFile();
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        log(`Aborted: ${msg}`);
+      // 1. Load active file (Java or Python)
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
         panel.post({ type: 'notJava' });
         statusBarItem.text = '$(search) RefactorSense';
-        vscode.window.showErrorMessage(msg);
+        vscode.window.showErrorMessage('No active editor — open a Java or Python file first.');
         return;
       }
-      log(`File: ${doc.filePath}`);
+
+      const langId   = editor.document.languageId;
+      const filePath = editor.document.uri.fsPath;
+      const source   = editor.document.getText();
+      const isPython = langId === 'python';
+      const isJava   = langId === 'java';
+
+      if (!isJava && !isPython) {
+        panel.post({ type: 'notJava' });
+        statusBarItem.text = '$(search) RefactorSense';
+        vscode.window.showErrorMessage(`RefactorSense supports Java and Python. Active file is "${langId}".`);
+        return;
+      }
+
+      log(`File: ${filePath} (${langId})`);
 
       // 2. Parse
-      let tree: Awaited<ReturnType<typeof parseJava>>;
-      try {
-        tree = await parseJava(doc.source);
-      } catch (err) {
-        const msg = `Parser failed: ${err instanceof Error ? err.stack : String(err)}`;
-        log(msg);
-        statusBarItem.text = '$(error) RefactorSense';
-        vscode.window.showErrorMessage(msg);
-        return;
-      }
+      let results: RuleResult[] = [];
 
-      // 3. Syntax check
-      const syntaxResult = await checkSyntax(doc.source);
-      if (!syntaxResult.ok) {
-        const first = syntaxResult.errors[0];
-        log(`Syntax error at line ${first.line}: ${first.message}`);
-        panel.post({ type: 'parseError', line: first.line, message: first.message });
-        statusBarItem.text = '$(error) Syntax error';
-        vscode.window.showErrorMessage(
-          `RefactorSense blocked: syntax error at line ${first.line}`
-        );
-        return;
-      }
-      log('Syntax: OK');
-
-      // 4. Run all enabled rules
-      const config = readConfig();
-      const results: RuleResult[] = [];
-      logSection('Rule results');
-
-      for (const rule of registry) {
-        if (config.disabledRules.includes(rule.id)) {
-          log(`${rule.id} [${rule.title}]: SKIPPED (disabled)`);
-          continue;
-        }
+      if (isJava) {
+        // ── Java path ──────────────────────────────────────────────
+        let tree: Awaited<ReturnType<typeof parseJava>>;
         try {
-          const findings = rule.check(tree, doc.source, config.ruleOptions);
-          const passed = findings.length === 0;
-          results.push({ ruleId: rule.id, title: rule.title, category: rule.category, passed, findings });
-          log(`${rule.id} [${rule.title}]: ${passed ? 'PASSED' : `FAILED (${findings.length} finding${findings.length > 1 ? 's' : ''})`}`);
-          if (!passed) {
-            for (const f of findings) log(`  → line ${f.line}: ${f.message}`);
-          }
+          tree = await parseJava(source);
         } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          results.push({
-            ruleId: rule.id, title: rule.title, category: rule.category,
-            passed: false,
-            findings: [{ ruleId: rule.id, line: 0, column: 0, message: `Rule error: ${msg}` }],
-          });
-          log(`${rule.id}: ERROR — ${msg}`);
+          const msg = `Parser failed: ${err instanceof Error ? err.stack : String(err)}`;
+          log(msg);
+          statusBarItem.text = '$(error) RefactorSense';
+          vscode.window.showErrorMessage(msg);
+          return;
         }
-      }
 
-      // 5. Gate
-      const gate = runGate(results, config.minPassCount);
-      logSection('Gate decision');
-      log(`${gate.passedCount} of ${gate.totalCount} passed — minimum is ${gate.minPass}`);
-      log(`Gate: ${gate.allowed ? 'ALLOWED' : 'BLOCKED'}`);
+        const syntaxResult = await checkSyntax(source);
+        if (!syntaxResult.ok) {
+          const first = syntaxResult.errors[0];
+          log(`Syntax error at line ${first.line}: ${first.message}`);
+          panel.post({ type: 'parseError', line: first.line, message: first.message });
+          statusBarItem.text = '$(error) Syntax error';
+          vscode.window.showErrorMessage(`RefactorSense blocked: syntax error at line ${first.line}`);
+          return;
+        }
+        log('Syntax: OK');
 
-      // 6. Update problem markers (red underlines in editor)
-      updateDiagnostics(doc.filePath, gate);
+        const config = readConfig();
+        logSection('Rule results');
+        for (const rule of registry) {
+          if (config.disabledRules.includes(rule.id)) { log(`${rule.id}: SKIPPED`); continue; }
+          try {
+            const findings = rule.check(tree, source, config.ruleOptions);
+            const passed = findings.length === 0;
+            results.push({ ruleId: rule.id, title: rule.title, category: rule.category, passed, findings });
+            log(`${rule.id}: ${passed ? 'PASSED' : `FAILED (${findings.length})`}`);
+            if (!passed) for (const f of findings) log(`  → line ${f.line}: ${f.message}`);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            results.push({ ruleId: rule.id, title: rule.title, category: rule.category, passed: false,
+              findings: [{ ruleId: rule.id, line: 0, column: 0, message: `Rule error: ${msg}` }] });
+            log(`${rule.id}: ERROR — ${msg}`);
+          }
+        }
 
-      // 7. Update status bar
-      updateStatusBar(gate);
+        const gate = runGate(results, config.minPassCount);
+        logSection('Gate decision');
+        log(`${gate.passedCount} of ${gate.totalCount} passed — minimum is ${gate.minPass}`);
+        log(`Gate: ${gate.allowed ? 'ALLOWED' : 'BLOCKED'}`);
+        updateDiagnostics(filePath, gate);
+        updateStatusBar(gate);
+        panel.post({ type: 'gateResult', data: gate });
 
-      // 8. Post to panel
-      panel.post({ type: 'gateResult', data: gate });
+        if (gate.allowed) {
+          vscode.window.showInformationMessage(`RefactorSense: ${gate.passedCount}/${gate.totalCount} passed — running file…`);
+          runJavaFile(filePath);
+        } else {
+          vscode.window.showWarningMessage(`RefactorSense blocked: ${gate.passedCount}/${gate.totalCount} passed (need ${gate.minPass})`);
+        }
 
-      if (gate.allowed) {
-        vscode.window.showInformationMessage(
-          `RefactorSense: ${gate.passedCount}/${gate.totalCount} passed — running file…`
-        );
-        runJavaFile(doc.filePath);
       } else {
-        vscode.window.showWarningMessage(
-          `RefactorSense blocked: only ${gate.passedCount} of ${gate.totalCount} rules passed (minimum ${gate.minPass})`
-        );
+        // ── Python path ────────────────────────────────────────────
+        let tree: Awaited<ReturnType<typeof parsePython>>;
+        try {
+          tree = await parsePython(source);
+        } catch (err) {
+          const msg = `Python parser failed: ${err instanceof Error ? err.stack : String(err)}`;
+          log(msg);
+          statusBarItem.text = '$(error) RefactorSense';
+          vscode.window.showErrorMessage(msg);
+          return;
+        }
+        log('Syntax: OK');
+
+        const config = readConfig();
+        const pyResults: PythonRuleResult[] = [];
+        logSection('Python rule results');
+
+        for (const rule of pythonRegistry) {
+          try {
+            const findings = rule.check(tree, source, config.ruleOptions);
+            const passed = findings.length === 0;
+            pyResults.push({ ruleId: rule.id, title: rule.title, passed, findings });
+            log(`${rule.id}: ${passed ? 'PASSED' : `FAILED (${findings.length})`}`);
+            if (!passed) for (const f of findings) log(`  → line ${f.line}: ${f.message}`);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            pyResults.push({ ruleId: rule.id, title: rule.title, passed: false,
+              findings: [{ ruleId: rule.id, line: 0, column: 0, message: `Rule error: ${msg}` }] });
+            log(`${rule.id}: ERROR — ${msg}`);
+          }
+        }
+
+        // Convert to RuleResult shape for the shared gate and panel
+        results = pyResults.map(r => ({
+          ruleId: r.ruleId, title: r.title,
+          category: 'quality' as const,
+          passed: r.passed, findings: r.findings,
+        }));
+
+        const gate = runGate(results, config.minPassCount);
+        logSection('Gate decision');
+        log(`${gate.passedCount} of ${gate.totalCount} passed — minimum is ${gate.minPass}`);
+        log(`Gate: ${gate.allowed ? 'ALLOWED' : 'BLOCKED'}`);
+        updateDiagnostics(filePath, gate);
+        updateStatusBar(gate);
+        panel.post({ type: 'gateResult', data: gate });
+
+        if (gate.allowed) {
+          vscode.window.showInformationMessage(`RefactorSense: ${gate.passedCount}/${gate.totalCount} passed — running file…`);
+          runPythonFile(filePath);
+        } else {
+          vscode.window.showWarningMessage(`RefactorSense blocked: ${gate.passedCount}/${gate.totalCount} passed (need ${gate.minPass})`);
+        }
       }
     })
   );

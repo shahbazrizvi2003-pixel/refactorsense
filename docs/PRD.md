@@ -22,7 +22,6 @@ This POC is the shortest working path of the full project: load code, parse it, 
 ## 3. Non-Goals (out of scope for the POC)
 
 - AI/LLM fix generation, validation pipeline, diffs, Apply/Reject, Manual/Auto mode.
-- Python support (planned after the Java reference pipeline).
 - Audit log and exportable summary report.
 - Multi-file projects, Maven/Gradle builds, dependency analysis.
 - Publishing to a marketplace.
