@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { configureParser } from './parser/java-parser';
 import { configurePythonParser } from './parser/python-parser';
-import { checkSyntax } from './parser/syntax-check';
+import { checkSyntax, checkSyntaxFromTree } from './parser/syntax-check';
 import { parseJava } from './parser/java-parser';
 import { parsePython } from './parser/python-parser';
 import { registry } from './rules/registry';
@@ -213,6 +213,17 @@ export function activate(context: vscode.ExtensionContext): void {
           log(msg);
           statusBarItem.text = '$(error) RefactorSense';
           vscode.window.showErrorMessage(msg);
+          return;
+        }
+
+        // Check Python syntax using the shared tree-based checker
+        const pySyntaxResult = checkSyntaxFromTree(tree);
+        if (!pySyntaxResult.ok) {
+          const first = pySyntaxResult.errors[0];
+          log(`Syntax error at line ${first.line}: ${first.message}`);
+          panel.post({ type: 'parseError', line: first.line, message: first.message });
+          statusBarItem.text = '$(error) Syntax error';
+          vscode.window.showErrorMessage(`RefactorSense blocked: syntax error at line ${first.line}`);
           return;
         }
         log('Syntax: OK');
