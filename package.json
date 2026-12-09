@@ -2,7 +2,7 @@
   "name": "refactorsense",
   "displayName": "RefactorSense",
   "description": "Static analysis tool for Java and Python — checks performance and code-quality rules before running your program.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "icon": "icon.png",
   "publisher": "Shahbaz-Rizvi",
   "author": {
