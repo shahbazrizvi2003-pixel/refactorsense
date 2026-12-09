@@ -2,8 +2,9 @@
 
 from typing import List, Dict
 
-PASS_MARK = 33
-FULL_MARKS = 100
+PASS_MARK      = 33
+FULL_MARKS     = 100
+DECIMAL_PLACES = 1
 
 
 def calculate_grade(marks: int) -> str:
@@ -27,7 +28,7 @@ def get_summary(students: List[Dict]) -> Dict:
     passed  = [s for s in students if s["marks"] >= PASS_MARK]
     failed  = [s for s in students if s["marks"] < PASS_MARK]
     average = sum(s["marks"] for s in students) / len(students) if students else 0
-    return {"passed": len(passed), "failed": len(failed), "average": round(average, 1)}
+    return {"passed": len(passed), "failed": len(failed), "average": round(average, DECIMAL_PLACES)}
 
 
 def save_report(filename: str, content: str) -> None:
