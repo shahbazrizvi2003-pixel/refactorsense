@@ -5,7 +5,7 @@ export type PanelMessage =
   | { type: 'gateResult'; data: GateResult }
   | { type: 'parseError'; line: number; message: string }
   | { type: 'notJava' }
-  | { type: 'running' };
+  | { type: 'running'; language: 'java' | 'python' };
 
 export class RefactorSensePanel implements vscode.WebviewViewProvider {
   public static readonly viewId = 'refactorsense.panel';
@@ -182,7 +182,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     <div class="logo">&#9881;</div>
     <div>
       <h1>RefactorSense</h1>
-      <div class="sub">Java Static Analyser</div>
+      <div class="sub">Java &amp; Python Static Analyser</div>
     </div>
   </div>
 
@@ -191,12 +191,12 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     <button id="btn-open" class="secondary">&#128194;&nbsp; Open &amp; Run</button>
   </div>
 
-  <div id="header" class="idle">Open a Java file and press Run</div>
+  <div id="header" class="idle">Open a Java or Python file and press Run</div>
   <div id="error-box"></div>
   <div id="results"></div>
 
   <div id="rules-list">
-    <div class="rules-title">&#10003; What RefactorSense checks (10 rules)</div>
+    <div class="rules-title">&#10003; Java Rules (10)</div>
     <div class="rule-row"><div class="dot"></div>RS-P01 &mdash; No string concat in a loop</div>
     <div class="rule-row"><div class="dot"></div>RS-P02 &mdash; No contains() in a loop</div>
     <div class="rule-row"><div class="dot"></div>RS-P03 &mdash; No autoboxing in a loop</div>
@@ -207,6 +207,16 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     <div class="rule-row"><div class="dot"></div>RS-Q05 &mdash; No magic numbers</div>
     <div class="rule-row"><div class="dot"></div>RS-Q06 &mdash; Max 4 parameters</div>
     <div class="rule-row"><div class="dot"></div>RS-Q07 &mdash; Complexity &le; 10</div>
+
+    <div class="rules-title" style="margin-top:10px">&#10003; Python Rules (8)</div>
+    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-P01 &mdash; No string concat in a loop</div>
+    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q01 &mdash; Nesting depth &le; 3</div>
+    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q02 &mdash; Function length &le; 30 lines</div>
+    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q03 &mdash; No bare except clauses</div>
+    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q04 &mdash; No unused imports</div>
+    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q05 &mdash; No magic numbers</div>
+    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q06 &mdash; Max 4 parameters</div>
+    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q07 &mdash; Complexity &le; 10</div>
   </div>
 
   <div id="footer">
@@ -228,7 +238,6 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       results.innerHTML = '';
       vscode.postMessage({ type: 'runCurrent' });
     });
-
     document.getElementById('btn-open').addEventListener('click', function() {
       header.className = 'running';
       header.textContent = 'Opening file\u2026';
@@ -316,8 +325,9 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       const m = e.data;
 
       if (m.type === 'running') {
+        const lang = m.language === 'python' ? '🐍 Python' : '☕ Java';
         header.className = 'running';
-        header.textContent = 'Analysing\u2026';
+        header.textContent = 'Analysing ' + lang + ' file\u2026';
         errorBox.style.display = 'none';
         results.innerHTML = '';
         rulesList.style.display = 'block';
@@ -335,7 +345,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
 
       } else if (m.type === 'notJava') {
         header.className = 'idle';
-        header.textContent = 'Not a Java file \u2014 open a .java file first';
+        header.textContent = 'Not supported \u2014 open a .java or .py file';
         errorBox.style.display = 'none';
         results.innerHTML = '';
         rulesList.style.display = 'block';

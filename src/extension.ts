@@ -101,7 +101,6 @@ export function activate(context: vscode.ExtensionContext): void {
       logger.show(true);
       logSection('RefactorSense: Run');
 
-      panel.post({ type: 'running' });
       statusBarItem.text = '$(sync~spin) RefactorSense…';
 
       // 1. Load active file (Java or Python)
@@ -118,6 +117,8 @@ export function activate(context: vscode.ExtensionContext): void {
       const source   = editor.document.getText();
       const isPython = langId === 'python';
       const isJava   = langId === 'java';
+
+      panel.post({ type: 'running', language: isPython ? 'python' : 'java' });
 
       if (!isJava && !isPython) {
         panel.post({ type: 'notJava' });
