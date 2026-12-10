@@ -79,6 +79,21 @@ export function activate(context: vscode.ExtensionContext): void {
     })
   );
 
+  // 6. Clear panel when a Java/Python file is closed — Bug 2 fix
+  context.subscriptions.push(
+    vscode.workspace.onDidCloseTextDocument(doc => {
+      if (doc.languageId === 'java' || doc.languageId === 'python') {
+        // If the closed file was the last tracked one, clear tracking and panel
+        if (lastJavaOrPythonEditor?.document === doc) {
+          lastJavaOrPythonEditor = undefined;
+          panel.post({ type: 'notJava' });
+          diagnosticCollection.delete(doc.uri);
+          statusBarItem.text = '$(search) RefactorSense';
+        }
+      }
+    })
+  );
+
   context.subscriptions.push(
     vscode.commands.registerCommand('refactorsense.hello', () => {
       vscode.window.showInformationMessage(
@@ -112,12 +127,14 @@ export function activate(context: vscode.ExtensionContext): void {
 
       // 1. Load active file (Java or Python)
       // When the panel button is clicked the webview has focus, so
-      // activeTextEditor is undefined. Fall back to the last known editor.
-      const editor = vscode.window.activeTextEditor ?? lastJavaOrPythonEditor;
+      // activeTextEditor is undefined. Fall back to the last known editor
+      // but only if that document is still open (Bug 3 fix).
+      const rawEditor = vscode.window.activeTextEditor ?? lastJavaOrPythonEditor;
+      const editor = rawEditor && !rawEditor.document.isClosed ? rawEditor : undefined;
       if (!editor) {
         panel.post({ type: 'notJava' });
         statusBarItem.text = '$(search) RefactorSense';
-        vscode.window.showErrorMessage('No active editor — open a Java or Python file first.');
+        vscode.window.showErrorMessage('No active file — open a Java or Python file first.');
         return;
       }
 
