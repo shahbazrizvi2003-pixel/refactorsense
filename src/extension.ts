@@ -1,19 +1,14 @@
 import * as vscode from 'vscode';
 import { configureParser } from './parser/java-parser';
 import { configurePythonParser } from './parser/python-parser';
-import { checkSyntax, checkSyntaxFromTree } from './parser/syntax-check';
-import { parseJava } from './parser/java-parser';
-import { parsePython } from './parser/python-parser';
 import { registry } from './rules/registry';
 import { pythonRegistry } from './rules/python/registry-python';
-import { runGate } from './gate/gate';
 import { runJavaFile, runPythonFile } from './runner/runner';
 import { log, logSection, getLogger } from './logger';
 import { readConfig } from './config';
+import { analyze } from './analyze';
 import { RefactorSensePanel } from './ui/panel';
 import type { GateResult } from './gate/gate';
-import type { RuleResult } from './rules/rule';
-import type { PythonRuleResult } from './rules/python/rule-python';
 
 // Diagnostic collection for problem markers (squiggly underlines)
 let diagnosticCollection: vscode.DiagnosticCollection;
@@ -143,139 +138,56 @@ export function activate(context: vscode.ExtensionContext): void {
 
       log(`File: ${filePath} (${langId})`);
 
-      // 2. Parse
-      let results: RuleResult[] = [];
+      const config = readConfig();
+      let gate: GateResult;
+      try {
+        gate = await analyze(source, isPython ? 'python' : 'java', config);
+      } catch (err) {
+        const msg = `Parser failed: ${err instanceof Error ? err.stack : String(err)}`;
+        log(msg);
+        statusBarItem.text = '$(error) RefactorSense';
+        vscode.window.showErrorMessage(msg);
+        return;
+      }
 
-      if (isJava) {
-        // ── Java path ──────────────────────────────────────────────
-        let tree: Awaited<ReturnType<typeof parseJava>>;
-        try {
-          tree = await parseJava(source);
-        } catch (err) {
-          const msg = `Parser failed: ${err instanceof Error ? err.stack : String(err)}`;
-          log(msg);
-          statusBarItem.text = '$(error) RefactorSense';
-          vscode.window.showErrorMessage(msg);
-          return;
+      if (gate.parseError) {
+        log(`Syntax error at line ${gate.parseError.line}: ${gate.parseError.message}`);
+        panel.post({ type: 'parseError', line: gate.parseError.line, message: gate.parseError.message });
+        statusBarItem.text = '$(error) Syntax error';
+        vscode.window.showErrorMessage(`RefactorSense blocked: syntax error at line ${gate.parseError.line}`);
+        return;
+      }
+      log('Syntax: OK');
+
+      logSection(isPython ? 'Python rule results' : 'Rule results');
+      const allRules = isPython ? pythonRegistry : registry;
+      const resultById = new Map(gate.results.map(r => [r.ruleId, r]));
+      for (const rule of allRules) {
+        if (config.disabledRules.includes(rule.id)) {
+          log(`${rule.id}: SKIPPED`);
+          continue;
         }
-
-        const syntaxResult = await checkSyntax(source);
-        if (!syntaxResult.ok) {
-          const first = syntaxResult.errors[0];
-          log(`Syntax error at line ${first.line}: ${first.message}`);
-          panel.post({ type: 'parseError', line: first.line, message: first.message });
-          statusBarItem.text = '$(error) Syntax error';
-          vscode.window.showErrorMessage(`RefactorSense blocked: syntax error at line ${first.line}`);
-          return;
+        const result = resultById.get(rule.id);
+        if (!result) continue;
+        log(`${result.ruleId}: ${result.passed ? 'PASSED' : `FAILED (${result.findings.length})`}`);
+        if (!result.passed) {
+          for (const f of result.findings) log(`  → line ${f.line}: ${f.message}`);
         }
-        log('Syntax: OK');
+      }
 
-        const config = readConfig();
-        logSection('Rule results');
-        for (const rule of registry) {
-          if (config.disabledRules.includes(rule.id)) { log(`${rule.id}: SKIPPED`); continue; }
-          try {
-            const findings = rule.check(tree, source, config.ruleOptions);
-            const passed = findings.length === 0;
-            results.push({ ruleId: rule.id, title: rule.title, category: rule.category, passed, findings });
-            log(`${rule.id}: ${passed ? 'PASSED' : `FAILED (${findings.length})`}`);
-            if (!passed) for (const f of findings) log(`  → line ${f.line}: ${f.message}`);
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            results.push({ ruleId: rule.id, title: rule.title, category: rule.category, passed: false,
-              findings: [{ ruleId: rule.id, line: 0, column: 0, message: `Rule error: ${msg}` }] });
-            log(`${rule.id}: ERROR — ${msg}`);
-          }
-        }
+      logSection('Gate decision');
+      log(`${gate.passedCount} of ${gate.totalCount} passed — minimum is ${gate.minPass}`);
+      log(`Gate: ${gate.allowed ? 'ALLOWED' : 'BLOCKED'}`);
+      updateDiagnostics(filePath, gate);
+      updateStatusBar(gate);
+      panel.post({ type: 'gateResult', data: gate });
 
-        const gate = runGate(results, config.minPassCount);
-        logSection('Gate decision');
-        log(`${gate.passedCount} of ${gate.totalCount} passed — minimum is ${gate.minPass}`);
-        log(`Gate: ${gate.allowed ? 'ALLOWED' : 'BLOCKED'}`);
-        updateDiagnostics(filePath, gate);
-        updateStatusBar(gate);
-        panel.post({ type: 'gateResult', data: gate });
-
-        if (gate.allowed) {
-          vscode.window.showInformationMessage(`RefactorSense: ${gate.passedCount}/${gate.totalCount} passed — running file…`);
-          runJavaFile(filePath);
-        } else {
-          vscode.window.showWarningMessage(`RefactorSense blocked: ${gate.passedCount}/${gate.totalCount} passed (need ${gate.minPass})`);
-        }
-
+      if (gate.allowed) {
+        vscode.window.showInformationMessage(`RefactorSense: ${gate.passedCount}/${gate.totalCount} passed — running file…`);
+        if (isJava) runJavaFile(filePath);
+        else runPythonFile(filePath);
       } else {
-        // ── Python path ────────────────────────────────────────────
-        let tree: Awaited<ReturnType<typeof parsePython>>;
-        try {
-          tree = await parsePython(source);
-        } catch (err) {
-          const msg = `Python parser failed: ${err instanceof Error ? err.stack : String(err)}`;
-          log(msg);
-          statusBarItem.text = '$(error) RefactorSense';
-          vscode.window.showErrorMessage(msg);
-          return;
-        }
-
-        // Check Python syntax using the shared tree-based checker
-        const pySyntaxResult = checkSyntaxFromTree(tree);
-        if (!pySyntaxResult.ok) {
-          const first = pySyntaxResult.errors[0];
-          log(`Syntax error at line ${first.line}: ${first.message}`);
-          panel.post({ type: 'parseError', line: first.line, message: first.message });
-          statusBarItem.text = '$(error) Syntax error';
-          vscode.window.showErrorMessage(`RefactorSense blocked: syntax error at line ${first.line}`);
-          return;
-        }
-        log('Syntax: OK');
-
-        const config = readConfig();
-        const pyResults: PythonRuleResult[] = [];
-        logSection('Python rule results');
-
-        for (const rule of pythonRegistry) {
-          // 1.2: respect disabledRules — skip and exclude from total
-          if (config.disabledRules.includes(rule.id)) {
-            log(`${rule.id}: SKIPPED (disabled)`);
-            continue;
-          }
-          try {
-            const findings = rule.check(tree, source, config.ruleOptions);
-            const passed = findings.length === 0;
-            // 1.3: carry category through from PythonRule
-            pyResults.push({ ruleId: rule.id, title: rule.title,
-                             category: rule.category, passed, findings });
-            log(`${rule.id}: ${passed ? 'PASSED' : `FAILED (${findings.length})`}`);
-            if (!passed) for (const f of findings) log(`  → line ${f.line}: ${f.message}`);
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            pyResults.push({ ruleId: rule.id, title: rule.title, category: rule.category,
-              passed: false,
-              findings: [{ ruleId: rule.id, line: 0, column: 0, message: `Rule error: ${msg}` }] });
-            log(`${rule.id}: ERROR — ${msg}`);
-          }
-        }
-
-        // 1.3: use actual category, not hardcoded 'quality'
-        results = pyResults.map(r => ({
-          ruleId: r.ruleId, title: r.title,
-          category: r.category,
-          passed: r.passed, findings: r.findings,
-        }));
-
-        const gate = runGate(results, config.minPassCount);
-        logSection('Gate decision');
-        log(`${gate.passedCount} of ${gate.totalCount} passed — minimum is ${gate.minPass}`);
-        log(`Gate: ${gate.allowed ? 'ALLOWED' : 'BLOCKED'}`);
-        updateDiagnostics(filePath, gate);
-        updateStatusBar(gate);
-        panel.post({ type: 'gateResult', data: gate });
-
-        if (gate.allowed) {
-          vscode.window.showInformationMessage(`RefactorSense: ${gate.passedCount}/${gate.totalCount} passed — running file…`);
-          runPythonFile(filePath);
-        } else {
-          vscode.window.showWarningMessage(`RefactorSense blocked: ${gate.passedCount}/${gate.totalCount} passed (need ${gate.minPass})`);
-        }
+        vscode.window.showWarningMessage(`RefactorSense blocked: ${gate.passedCount}/${gate.totalCount} passed (need ${gate.minPass})`);
       }
     })
   );
