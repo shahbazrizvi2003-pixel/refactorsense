@@ -35,4 +35,34 @@ describe('RS-P01 string concatenation in a loop', () => {
     const findings = await check('p01-good.java');
     expect(findings).toEqual([]);
   });
+
+  it('1.8 n += "abc".length() must NOT flag — LHS is int, not String', async () => {
+    const source = `class T {
+  void m() {
+    int n = 0;
+    for (int i = 0; i < 10; i++) {
+      n += "abc".length(); // int += method result — must NOT flag
+      n += "x".length();   // same — must NOT flag
+    }
+  }
+}`;
+    const tree = await parseJava(source);
+    const findings = p01StringConcatLoop.check(tree, source, {});
+    expect(findings).toEqual([]);
+  });
+
+  it('1.8 real String concatenation is still flagged', async () => {
+    const source = `class T {
+  void m() {
+    String s = "";
+    for (int i = 0; i < 10; i++) {
+      s += "abc".length(); // String += — must flag
+    }
+  }
+}`;
+    const tree = await parseJava(source);
+    const findings = p01StringConcatLoop.check(tree, source, {});
+    expect(findings.length).toBe(1);
+    expect(findings[0].ruleId).toBe('RS-P01');
+  });
 });
