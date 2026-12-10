@@ -152,6 +152,42 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     .detail { flex: 1; line-height: 1.4; }
     .line-hint { font-size: 0.78em; color: var(--vscode-descriptionForeground); margin-top: 1px; }
 
+    /* ── Category grouping (Option B) ── */
+    .cat-header {
+      display: flex; align-items: center; gap: 6px;
+      margin: 12px 0 4px; padding: 4px 0;
+      border-bottom: 1px solid var(--vscode-panel-border, #444);
+    }
+    .cat-icon { font-size: 1em; }
+    .cat-label {
+      font-size: 0.8em; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; flex: 1;
+    }
+    .cat-score { font-size: 0.75em; display: flex; gap: 6px; }
+    .score-fail { color: #f44747; font-weight: 600; }
+    .score-pass { color: #4caf50; font-weight: 600; }
+
+    .rule-item {
+      display: flex; align-items: flex-start; gap: 6px;
+      padding: 4px 6px; border-radius: 3px; margin-bottom: 2px;
+      font-size: 0.85em;
+    }
+    .rule-icon { flex-shrink: 0; font-size: 0.9em; margin-top: 1px; width: 14px; }
+    .rule-id {
+      flex-shrink: 0; font-size: 0.72em; font-weight: 700;
+      padding: 1px 5px; border-radius: 3px; margin-top: 1px;
+      background: var(--vscode-badge-background);
+      color: var(--vscode-badge-foreground);
+    }
+    .rule-detail { flex: 1; }
+    .rule-title  { flex: 1; color: var(--vscode-descriptionForeground); }
+    .rule-msg    { line-height: 1.4; }
+    .rule-line   { font-size: 0.78em; color: var(--vscode-descriptionForeground); margin-top: 1px; }
+
+    .rule-pass { color: #4caf50; }
+    .rule-fail { color: #f44747; cursor: pointer; }
+    .rule-fail:hover { background: var(--vscode-list-hoverBackground); }
+
     /* ── Rule list ── */
     #rules-list {
       margin-top: 14px;
@@ -260,7 +296,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
         .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
-    // ── Render gate result ────────────────────────────────────────────
+    // ── Render gate result — Option B: grouped by category ───────────
     function renderGate(data) {
       errorBox.style.display = 'none';
 
@@ -280,43 +316,61 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
         ? '\u2713 Allowed \u2014 ' + data.passedCount + ' of ' + data.totalCount + ' rules passed'
         : '\u2717 Blocked \u2014 ' + data.passedCount + ' of ' + data.totalCount + ' passed (need ' + data.minPass + ')';
 
-      const failed = data.results.filter(r => !r.passed);
-      const passed = data.results.filter(r => r.passed);
-      let html = '';
+      // Split into Performance and Quality categories
+      const perf    = data.results.filter(r => r.category === 'performance');
+      const quality = data.results.filter(r => r.category !== 'performance');
 
-      if (failed.length) {
-        html += '<div class="section-title">&#10007; Failed (' + failed.length + ') \u2014 click to jump</div>';
-        for (const r of failed) {
-          for (const f of r.findings) {
-            html += '<div class="finding failed" data-line="' + f.line + '" title="Click to jump to line ' + f.line + '">';
-            html += '<span class="badge">' + esc(r.ruleId) + '</span>';
-            html += '<div class="detail">';
-            html += '<div>' + esc(f.message) + '</div>';
-            if (f.line > 0) html += '<div class="line-hint">&#8594; line ' + f.line + '</div>';
-            html += '</div></div>';
+      function renderCategory(label, icon, rules) {
+        if (!rules.length) return '';
+        const failCount = rules.filter(r => !r.passed).length;
+        const passCount = rules.filter(r => r.passed).length;
+        let h = '<div class="cat-header">'
+              + '<span class="cat-icon">' + icon + '</span>'
+              + '<span class="cat-label">' + label + '</span>'
+              + '<span class="cat-score">'
+              + (failCount > 0 ? '<span class="score-fail">\u2717 ' + failCount + ' failed</span>' : '')
+              + (failCount > 0 && passCount > 0 ? ' &nbsp; ' : '')
+              + (passCount > 0 ? '<span class="score-pass">\u2713 ' + passCount + ' passed</span>' : '')
+              + '</span>'
+              + '</div>';
+
+        for (const r of rules) {
+          if (r.passed) {
+            h += '<div class="rule-item rule-pass">'
+               + '<span class="rule-icon">\u2713</span>'
+               + '<span class="rule-id">' + esc(r.ruleId) + '</span>'
+               + '<span class="rule-title">' + esc(r.title) + '</span>'
+               + '</div>';
+          } else {
+            for (const f of r.findings) {
+              h += '<div class="rule-item rule-fail" data-line="' + f.line + '">'
+                 + '<span class="rule-icon">\u2717</span>'
+                 + '<span class="rule-id">' + esc(r.ruleId) + '</span>'
+                 + '<div class="rule-detail">'
+                 + '<div class="rule-msg">' + esc(f.message) + '</div>'
+                 + (f.line > 0 ? '<div class="rule-line">line ' + f.line + ' &nbsp;\u2192 click to jump</div>' : '')
+                 + '</div>'
+                 + '</div>';
+            }
           }
         }
+        return h;
       }
 
-      if (passed.length) {
-        html += '<div class="section-title">&#10003; Passed (' + passed.length + ')</div>';
-        for (const r of passed) {
-          html += '<div class="finding passed">';
-          html += '<span class="badge">' + esc(r.ruleId) + '</span>';
-          html += '<div class="detail">' + esc(r.title) + '</div>';
-          html += '</div>';
-        }
-      }
+      let html = '';
+      if (perf.length)    html += renderCategory('Performance', '\u26a1', perf);
+      if (quality.length) html += renderCategory('Quality',     '\ud83c\udfc6', quality);
 
       results.innerHTML = html;
-      // Attach click handlers to all findings via event delegation
-      results.querySelectorAll('.finding.failed').forEach(function(el) {
+
+      // Attach click handlers to failing rule rows
+      results.querySelectorAll('.rule-fail').forEach(function(el) {
         el.addEventListener('click', function() {
           const line = parseInt(el.getAttribute('data-line') || '0', 10);
           if (line > 0) vscode.postMessage({ type: 'jumpToLine', line: line });
         });
       });
-      // Hide the static rule list once results are showing
+
       rulesList.style.display = 'none';
     }
 
