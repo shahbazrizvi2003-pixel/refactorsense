@@ -1,8 +1,8 @@
 {
   "name": "refactorsense",
   "displayName": "RefactorSense",
-  "description": "Static analysis tool for Java and Python — checks performance and code-quality rules before running your program.",
-  "version": "1.0.1",
+  "description": "Static analysis for Java and Python — 18 rules check your code before it runs. Blocks bad code, shows findings with clickable line numbers.",
+  "version": "1.0.2",
   "icon": "icon.png",
   "publisher": "Shahbaz-Rizvi",
   "author": {
@@ -16,10 +16,13 @@
   },
   "keywords": [
     "java",
+    "python",
     "static analysis",
     "code quality",
     "linter",
-    "refactoring"
+    "refactoring",
+    "code review",
+    "gate"
   ],
   "engines": {
     "vscode": "^1.85.0"
