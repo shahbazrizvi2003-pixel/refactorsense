@@ -9,91 +9,91 @@ Developer clicks "RefactorSense: Run"
   extension.ts (command handler)
         |
         v
-  Detect language (.java or .py)
+  detect language (.java or .py)
         |
         v
-  Parser  ─────────────────────────────► AST
-  (Java: tree-sitter-java.wasm)              |
-  (Python: tree-sitter-python.wasm)          v
-                                       Rule Engine
-                                       Java:   10 rules (RS-P01..RS-Q07)
-                                       Python:  8 rules (PY-P01..PY-Q07)
-                                             |
-                                             v
-                                       Gate Evaluator (passed >= minPass?)
-                                             |
-                             ───────────────────────────────
-                             |                             |
-                      Panel (webview)              Logger (Output channel)
-                             |
-                  allowed?  yes ──► Runner
-                            (java File.java  OR  python file.py)
-                            no  ──► Blocked, reason in panel
+  analyze(source, language, config)   ← src/analyze.ts (pure, no vscode)
+        |
+        +-- parse with tree-sitter (java or python grammar)
+        +-- syntax check (checkSyntaxFromTree)
+        +-- run all enabled rules for the language
+        +-- evaluate gate (passedCount >= minPassCount)
+        |
+        v
+  GateResult
+        |
+        +-- panel.post(gateResult)    ← UI update
+        +-- logger (Output channel)  ← Debugging interface
+        +-- diagnostics (squiggles)
+        |
+        allowed? yes → Runner (java File.java  OR  python file.py)
+                 no  → blocked, reason shown in panel
 ```
 
 ## 2. Tech Stack
 
-- Language: TypeScript (strict mode), Node runtime provided by the editor.
+- Language: TypeScript (strict), Node runtime.
 - Editor API: VS Code extension API (works in Kiro, Cursor, Windsurf).
-- Parser: `web-tree-sitter` with two grammars compiled to WASM:
+- Parsers: `web-tree-sitter` with two WASM grammars:
   - `tree-sitter-java.wasm` for Java
   - `tree-sitter-python.wasm` for Python
-- Bundler: esbuild with `import.meta.url` banner fix for CJS bundles.
-- Tests: Vitest — 87 tests across 29 test files.
-- Packaging: `vsce package` produces a `.vsix` installed via "Install from VSIX" in Kiro.
-- Runtime for user code: JDK 11+ (`java File.java`) or Python 3 (`python file.py`).
+- Bundler: esbuild with `import.meta.url` CJS banner fix.
+- Tests: Vitest — **154 tests across 39 test files**.
+- Packaging: `vsce package` → `.vsix`.
+- Runtime for user code: JDK 11+ or Python 3.
 
 ## 3. Folder Structure
 
 ```
 refactorsense/
-  package.json              commands, settings, views
+  package.json              commands, settings, views, keybindings
   tsconfig.json
   esbuild.config.js         build script with import.meta.url fix
   icon.png
   README.md
 
   src/
-    extension.ts            activation, command registration, language dispatch
-    loader.ts               reads active document, rejects unsupported files
+    extension.ts            activation, command registration, UI/logging adapter
+    analyze.ts              pure analyze(source, language, config) → GateResult
+    loader.ts               reads active document, detects language
     config.ts               reads refactorsense.* settings on every Run
     logger.ts               Output channel wrapper (Debugging interface)
 
     parser/
       runtime.ts            shared Parser.init() — runs once per process
-      java-parser.ts        loads Java grammar, parses .java source
-      python-parser.ts      loads Python grammar, parses .py source
-      syntax-check.ts       walks AST for ERROR/MISSING nodes (Java)
+      java-parser.ts        loads Java WASM grammar, parses .java source
+      python-parser.ts      loads Python WASM grammar, parses .py source
+      syntax-check.ts       checkSyntaxFromTree(tree) — works for any language
 
     rules/
       rule.ts               Rule, Finding, RuleResult, RuleOptions types
       registry.ts           10 Java rules in order
-      p01-string-concat-loop.ts
-      p02-contains-in-loop.ts
-      p03-autoboxing-loop.ts
+      p01-string-concat-loop.ts   per-method scoped, LHS-type aware
+      p02-contains-in-loop.ts     receiver-type resolved (List family only)
+      p03-autoboxing-loop.ts      per-method scoped, includes ++/--
       q01-nesting-depth.ts
       q02-method-length.ts
       q03-empty-catch.ts
-      q04-unused-imports.ts
-      q05-magic-numbers.ts
+      q04-unused-imports.ts       wildcard imports skipped
+      q05-magic-numbers.ts        case labels skipped (D5)
       q06-parameter-count.ts
       q07-cyclomatic-complexity.ts
 
       python/
-        rule-python.ts        PythonRule, PythonFinding types
-        registry-python.ts    8 Python rules in order
-        py-p01-string-concat-loop.ts
+        rule-python.ts            PythonRule, PythonFinding, category field
+        registry-python.ts        8 Python rules in order
+        py-p01-string-concat-loop.ts  per-function scoped, f-string/str() aware
         py-q01-nesting-depth.ts
         py-q02-function-length.ts
         py-q03-bare-except.ts
         py-q04-unused-imports.ts
         py-q05-magic-numbers.ts
-        py-q06-parameter-count.ts
+        py-q06-parameter-count.ts   self/cls excluded
         py-q07-complexity.ts
 
     gate/
       count.ts              pure isAllowed(passed, min) function
-      gate.ts               runGate() — builds GateResult from RuleResults
+      gate.ts               runGate() builds GateResult from RuleResults
 
     runner/
       runner.ts             runJavaFile() and runPythonFile()
@@ -102,55 +102,63 @@ refactorsense/
       panel.ts              WebviewViewProvider — HTML/CSS/JS side panel
 
   wasm/
-    web-tree-sitter.wasm    tree-sitter runtime
-    tree-sitter-java.wasm   Java grammar
-    tree-sitter-python.wasm Python grammar
+    web-tree-sitter.wasm
+    tree-sitter-java.wasm
+    tree-sitter-python.wasm
 
   samples/
     java/   bad.java  medium.java  good.java  StudentGradeManager.java
-    python/ bad.py    medium.py    good.py
+            BankAccount.java  TrapFalseAlarms.java  AtTheLimits.java  OverTheLimits.java
+    python/ bad.py    medium.py    good.py    BankAccount.py
+            TrapFalseAlarms.py  AtTheLimits.py  OverTheLimits.py
 
   test/
-    fixtures/   Java and Python files used as test data (bad/good per rule)
+    fixtures/   per-rule bad/good files for Java and Python
     rules/      one test file per Java rule
-    python/     one test file per Python rule
+    python/     one test file per Python rule + scoping tests
     gate/       gate boundary tests
-    parser/     parser and WASM loading tests
-    e2e/        end-to-end pipeline tests, pass-count verification
+    parser/     parser and syntax-check tests
+    e2e/        end-to-end pipeline tests, baseline snapshot, pass-count tests
+    analyze.test.ts   tests for the pure analyze() function
+
+  docs/
+    PRD.md  ARCHITECTURE.md  TASKS.md  DECISIONS.md
+    KNOWN_LIMITATIONS.md  DEMO_SCRIPT.md
 ```
 
-## 4. Components
+## 4. Key Component: analyze.ts
 
-- **Loader:** returns source text, file path and language ID of the active editor. Rejects files that are not Java or Python.
-- **Parser:** Java and Python each have their own grammar loader. Both share a single `Parser.init()` call via `runtime.ts` to avoid double initialisation.
-- **Rule engine:** each rule is a pure function from tree + source → findings. No editor or file access inside rules.
-- **Gate evaluator:** counts passed rules and decides allowed or blocked.
-- **Panel:** webview in the Activity Bar. Shows ☕ Java or 🐍 Python language badge, header (Allowed/Blocked), Failed list and Passed list. Clicking a failure jumps to the line.
-- **Runner:** `java File.java` for Java, `python file.py` for Python. Only called when the gate allows.
-- **Logger:** Output channel "RefactorSense" for the Debugging interface.
-- **Config:** reads `refactorsense.*` settings on every Run.
+`analyze(source, language, config)` is a pure function with no VS Code imports.
+It is the testable heart of the pipeline:
+
+```ts
+analyze(source: string, language: 'java' | 'python', config: RefactorSenseConfig)
+  → Promise<GateResult | { parseError: SyntaxError }>
+```
+
+`extension.ts` calls `analyze()` and handles all VS Code API concerns
+(panel update, Output channel, diagnostics, terminal runner).
 
 ## 5. Data Models
 
 ```ts
-// Java
 interface Rule {
-  id: string;           // "RS-P01"
+  id: string;             // "RS-P01"
   title: string;
   category: "performance" | "quality";
-  check(tree: Tree, source: string, options: RuleOptions): Finding[];
+  check(tree, source, options): Finding[];
 }
 
-// Python
 interface PythonRule {
-  id: string;           // "PY-P01"
+  id: string;             // "PY-P01"
   title: string;
-  check(tree: Tree, source: string, options: PythonRuleOptions): PythonFinding[];
+  category: "performance" | "quality";   // added in task 1.3
+  check(tree, source, options): PythonFinding[];
 }
 
 interface Finding {
   ruleId: string;
-  line: number;         // 1-based
+  line: number;           // 1-based
   column: number;
   message: string;
 }
@@ -158,42 +166,36 @@ interface Finding {
 interface GateResult {
   allowed: boolean;
   passedCount: number;
-  totalCount: number;
+  totalCount: number;     // enabled rules only
   minPass: number;
   parseError?: { line: number; message: string };
   results: RuleResult[];
 }
 ```
 
-## 6. The 18 Rules
+## 6. The 18 Rules — Design Notes
 
-### Java Rules (10)
+### RS-P01 / PY-P01
+Scoped per method/function (task 1.6/1.9). Only flags when the left-hand side is a
+declared String. String parameters and annotated variables (`s: str`) are included.
+`n += "abc".length()` is not flagged (LHS is int, not String).
 
-| ID | Category | Rule |
-|---|---|---|
-| RS-P01 | Performance | No string `+`/`+=` in a loop |
-| RS-P02 | Performance | No `.contains()` in a loop |
-| RS-P03 | Performance | No wrapper type updated in a loop |
-| RS-Q01 | Quality | Nesting depth ≤ 3 |
-| RS-Q02 | Quality | Method body ≤ 30 lines |
-| RS-Q03 | Quality | No empty catch blocks |
-| RS-Q04 | Quality | No unused imports |
-| RS-Q05 | Quality | No magic numbers |
-| RS-Q06 | Quality | ≤ 4 parameters per method |
-| RS-Q07 | Quality | Cyclomatic complexity ≤ 10 |
+### RS-P02
+Receiver type is resolved to its declaration in the same file. Only List, ArrayList,
+LinkedList and Vector are flagged. Collection, Set, HashSet, String, var, unknown
+receivers and method-call results are not flagged (D2, D3).
 
-### Python Rules (8)
+### RS-P03
+Scoped per method (task 1.6). Includes `c++`, `c--`, `+=`, `-=`, `*=` on wrapper types.
+Only Integer, Long, Double (D4 — Boolean and Character excluded, matching the PRD).
 
-| ID | Category | Rule |
-|---|---|---|
-| PY-P01 | Performance | No string `+`/`+=` in a loop |
-| PY-Q01 | Quality | Nesting depth ≤ 3 |
-| PY-Q02 | Quality | Function body ≤ 30 lines |
-| PY-Q03 | Quality | No bare `except:` clauses |
-| PY-Q04 | Quality | No unused imports |
-| PY-Q05 | Quality | No magic numbers |
-| PY-Q06 | Quality | ≤ 4 parameters per function |
-| PY-Q07 | Quality | Cyclomatic complexity ≤ 10 |
+### RS-Q04 / PY-Q04
+Wildcard imports (`import java.util.*`) are skipped — receiver type cannot be resolved
+without compilation (task 1.4).
+
+### RS-Q05 / PY-Q05
+Case labels are not flagged (D5). Static final constants are not flagged.
+Allowed literals: 0, 1, -1 (and their suffix variants 0L, 1L, 0.0 etc.).
 
 ## 7. Settings (Customization interface)
 
@@ -206,32 +208,16 @@ interface GateResult {
 | `refactorsense.maxParameters` | 4 | RS-Q06 / PY-Q06 |
 | `refactorsense.maxComplexity` | 10 | RS-Q07 / PY-Q07 |
 
-## 8. Commands
+## 8. Error Handling
 
-- `refactorsense.run`: detect language → parse → check rules → gate → run or block (the Wrapper interface).
-- `refactorsense.openAndRun`: open file picker (`.java` and `.py`) then run.
-
-## 9. Algorithms (for the report)
-
-- AST traversal: each rule walks the tree once, O(n) in nodes.
-- Cyclomatic complexity: 1 + number of decision points per method/function. O(n).
-- Nesting depth: depth-first search tracking current depth of control structures. O(n).
-- Unused imports: collect imported names, collect identifier uses, compare sets. O(n + m).
-- Gate: single pass count over results. O(r) where r = number of rules.
-
-## 10. Error Handling
-
-- Parser load failure: panel shows an error, Run is blocked.
-- Rule throws an exception: that rule is marked Failed with the error message, other rules still run.
-- Missing JDK or Python: the terminal shows the error.
+- Parser load failure: blocked, error in Output channel.
+- Python syntax error: `checkSyntaxFromTree` detects ERROR/MISSING nodes → blocked with line.
+- Rule throws: marked Failed with error message, other rules still run.
+- Missing JDK or Python: terminal shows the error.
 - Unsupported file type: panel shows "Not supported — open a .java or .py file".
 
-## 11. Key Decisions
+## 9. References
 
-| Decision | Alternatives | Reason |
-|---|---|---|
-| tree-sitter | JavaParser, regex | Runs in Node, works for both Java and Python, tolerant of broken code |
-| Shared runtime init | Separate init per language | Parser.init() must only run once per process |
-| Pure-function rules | Rules touching the editor | Easy to unit test, no side effects |
-| Single-file execution | Full project builds | Shortest path for the POC |
-| Webview side panel | Tree view / Problems panel | Shows pass and fail lists with a clear gate header |
+- Design decisions: `docs/DECISIONS.md`
+- Known limitations: `docs/KNOWN_LIMITATIONS.md`
+- Task completion: `docs/TASKS.md`
