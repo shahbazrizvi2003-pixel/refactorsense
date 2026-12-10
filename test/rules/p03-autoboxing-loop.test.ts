@@ -26,4 +26,53 @@ describe('RS-P03 autoboxing in a loop', () => {
     const findings = await check('p03-good.java');
     expect(findings).toEqual([]);
   });
+
+  it('1.7 flags c++, c--, +=, -= on Integer/Long/Double inside a loop', async () => {
+    const source = `class T {
+  void m() {
+    Integer c = 0;
+    Long    l = 0L;
+    Double  d = 0.0;
+    for (int i = 0; i < 10; i++) {
+      c++;
+      l--;
+      d += 1.0;
+      c -= 1;
+    }
+  }
+}`;
+    const tree = await parseJava(source);
+    const findings = p03AutoboxingLoop.check(tree, source, {});
+    expect(findings.length).toBe(4);
+    for (const f of findings) expect(f.ruleId).toBe('RS-P03');
+  });
+
+  it('1.7 wrapper declared in loop and updated — must flag', async () => {
+    const source = `class T {
+  void m() {
+    for (int i = 0; i < 5; i++) {
+      Integer local = 0;
+      local++;
+    }
+  }
+}`;
+    const tree = await parseJava(source);
+    const findings = p03AutoboxingLoop.check(tree, source, {});
+    expect(findings.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('1.7 wrapper declared but never updated in a loop — must NOT flag', async () => {
+    const source = `class T {
+  void m() {
+    Integer total = 0;
+    for (int i = 0; i < 5; i++) {
+      System.out.println(total);
+    }
+    total = 42;
+  }
+}`;
+    const tree = await parseJava(source);
+    const findings = p03AutoboxingLoop.check(tree, source, {});
+    expect(findings).toEqual([]);
+  });
 });
