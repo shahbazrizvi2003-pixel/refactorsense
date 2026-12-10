@@ -225,6 +225,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
   <div class="btn-row">
     <button id="btn-run">&#9654;&nbsp; Run Current File</button>
     <button id="btn-open" class="secondary">&#128194;&nbsp; Open &amp; Run</button>
+    <button id="btn-refresh" class="secondary" title="Re-run analysis on current file">&#8635;&nbsp; Refresh</button>
   </div>
 
   <div id="header" class="idle">Open a Java or Python file and press Run</div>
@@ -280,6 +281,14 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       errorBox.style.display = 'none';
       results.innerHTML = '';
       vscode.postMessage({ type: 'openAndRun' });
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', function() {
+      header.className = 'running';
+      header.textContent = 'Refreshing\u2026';
+      errorBox.style.display = 'none';
+      results.innerHTML = '';
+      vscode.postMessage({ type: 'runCurrent' });
     });
 
     function jumpTo(line) {
