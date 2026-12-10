@@ -1,46 +1,43 @@
 # Tasks: RefactorSense POC
 
-Rules for every task: write the failing test first (red), make it pass (green), then clean up (refactor). Commit after each task. Do one task per session.
-
-## Milestone 0: Confirmations (no code)
-- [x] 0.1 Confirmed: gate rule (run if at least 2 pass), tree-sitter instead of JavaParser, rule choice is ours
-- [x] 0.1b Confirmed: demo will be in Kiro (VS Code as backup), Python added to scope
-- [x] 0.2 Install JDK 11+, Python 3, Node LTS, Git, Kiro and VS Code on the demo machine
-- [x] 0.3 Create the GitHub repo and add these documents
+## Milestone 0: Setup
+- [x] 0.1 Update CLAUDE.md — Java+Python, 18 rules, docs/ paths
+- [x] 0.2 Baseline pass-count snapshot test
+- [x] 0.3 Remove npm-install.log from repo
 
 ## Milestone 1: Project setup
-- [x] 1.1 Scaffold the extension (package.json, tsconfig, esbuild, lint). Verify: "Hello" command runs in Kiro
-- [x] 1.2 Package a `.vsix` and install it in Kiro. Verify: the command appears in Kiro
-- [x] 1.3 Set up Vitest and one passing sample test
+- [x] 1.1 Scaffold extension. Verify: "Hello" command runs in Kiro
+- [x] 1.2 Package `.vsix` and install in Kiro
+- [x] 1.3 Set up Vitest with one passing test
 
 ## Milestone 2: Parser
-- [x] 2.1 Load web-tree-sitter and the Java WASM grammar. Verify: a test parses a small class
-- [x] 2.2 Detect syntax errors with line and message. Verify: `syntax-error.java` returns a parse error
-- [x] 2.3 Make sure the WASM loads when bundled and inside the editor (not only in tests)
-- [x] 2.4 Load the Python WASM grammar. Verify: a test parses a small Python function
-- [x] 2.5 Share the runtime init between Java and Python parsers (one Parser.init() per process)
+- [x] 2.1 Load web-tree-sitter + Java WASM grammar
+- [x] 2.2 Detect syntax errors with line and message
+- [x] 2.3 WASM loads when bundled (import.meta.url CJS fix)
+- [x] 2.4 Load Python WASM grammar
+- [x] 2.5 Shared runtime init (one Parser.init() per process)
 
-## Milestone 3: Java rule framework and first rules
-- [x] 3.1 Define Rule, Finding, RuleResult and the Java registry
+## Milestone 3: Java rules
+- [x] 3.1 Rule, Finding, RuleResult types + registry
 - [x] 3.2 RS-P01 string concatenation in a loop
 - [x] 3.3 RS-Q03 empty catch block
 - [x] 3.4 RS-Q06 parameter count
 - [x] 3.5 RS-Q02 method length
 
 ## Milestone 4: Gate and Run wrapper
-- [x] 4.1 Gate evaluator with boundary tests (exactly min, one below, none, all, disabled rules, parse error)
-- [x] 4.2 Loader for the active Java or Python file
-- [x] 4.3 `refactorsense.run` command: detect language, parse, check, gate, run or block
-- [x] 4.4 Runner: `java File.java` for Java, `python file.py` for Python — only when gate allows
-- [x] 4.5 Logger (Output channel) with language, parse result, each rule and gate decision
+- [x] 4.1 Gate evaluator with boundary tests
+- [x] 4.2 Loader for active Java or Python file
+- [x] 4.3 `refactorsense.run` command (parse → check → gate → run/block)
+- [x] 4.4 Runner: `java File.java` or `python file.py`
+- [x] 4.5 Logger (Output channel — Debugging interface)
 
 ## Milestone 5: Side panel UI
-- [x] 5.1 Webview view with Allowed or Blocked header and X of N passed
-- [x] 5.2 Passed and Failed lists with rule ID, reason, line
-- [x] 5.3 Click a failure to jump to the line
-- [x] 5.4 Show parse error state and "not a supported file" state
-- [x] 5.5 Language indicator — ☕ Java or 🐍 Python in the running header
-- [x] 5.6 Light and dark theme check
+- [x] 5.1 Webview with Allowed/Blocked header and X of N passed
+- [x] 5.2 Passed/Failed lists with rule ID, reason, line
+- [x] 5.3 Click failure to jump to line
+- [x] 5.4 Parse error and "not a supported file" states
+- [x] 5.5 Language badge (☕ Java / 🐍 Python)
+- [x] 5.6 Light and dark theme via VS Code CSS variables
 
 ## Milestone 6: Remaining Java rules
 - [x] 6.1 RS-Q01 nesting depth
@@ -61,23 +58,43 @@ Rules for every task: write the failing test first (red), make it pass (green), 
 - [x] 6b.8 PY-Q07 cyclomatic complexity
 
 ## Milestone 7: Customization
-- [x] 7.1 Settings contributions in package.json (minPassCount, disabledRules, thresholds)
-- [x] 7.2 Read settings on every Run so changes apply without reload
+- [x] 7.1 Settings in package.json (minPassCount, disabledRules, thresholds)
+- [x] 7.2 Read settings on every Run — no reload needed
 - [x] 7.3 Test: changing minPassCount changes the gate result
 
 ## Milestone 8: Demo readiness
-- [x] 8.1 Write Java demo files: good.java (10/10), medium.java (6/10), bad.java (0/10), StudentGradeManager.java (0/10)
-- [x] 8.2 Write Python demo files: good.py (8/8), medium.py (5/8), bad.py (0/8)
-- [x] 8.3 End-to-end smoke tests for both Java and Python pipelines
-- [x] 8.4 Install the final `.vsix` in Kiro and rehearse the demo script
-- [x] 8.5 Varied pass-count fixtures for Java (10/8/5/2/0) and Python (8/6/4/2/0)
+- [x] 8.1 Java demo files: good (10/10), medium (6/10), bad (0/10), StudentGradeManager (0/10)
+- [x] 8.2 Python demo files: good (8/8), medium (5/8), bad (0/8)
+- [x] 8.3 End-to-end smoke tests for both languages
+- [x] 8.4 Final `.vsix` installed in Kiro and demo rehearsed
+- [x] 8.5 Varied pass-count fixtures (Java 10/8/5/2/0, Python 8/6/4/2/0)
 
-## Milestone 9: Milestone 2 deliverables (after POC works)
-- [ ] 9.1 Update the Milestone 1 report: tree-sitter, blocking gate, 18 rules across Java and Python
-- [ ] 9.2 Class diagram, sequence diagram per use case, object diagram, complete class diagram
-- [ ] 9.3 Algorithm chapter: pseudocode, best, average and worst time and space complexity, comparison with alternatives
-- [ ] 9.4 Slides (use cases x 4, plus POC slides), plagiarism check, references
+## Phase 1: Confirmed bug fixes
+- [x] 1.1 Python syntax errors now block execution
+- [x] 1.2 Python disabledRules respected
+- [x] 1.3 PY-P01 category = performance
+- [x] 1.4 RS-Q04 wildcard imports not flagged
+- [x] 1.5 RS-P02 type-aware — only flags List/ArrayList/LinkedList/Vector
+- [x] 1.6 RS-P01 and RS-P03 scoped per method
+- [x] 1.7 RS-P03 flags c++, c--, compound assignments
+- [x] 1.8 RS-P01 LHS-type check prevents false positives
+- [x] 1.9 PY-P01 scoped per function
+- [x] 1.10 RS-Q05 case labels not flagged; sample files corrected
 
-## Done
-All milestones 1–8 complete. 87 tests passing (29 test files).
-Languages: Java (10 rules: RS-P01–RS-Q07) and Python (8 rules: PY-P01–PY-Q07).
+## Phase 3: Test quality
+- [x] 3.1 Exact assertions — replaced weak toBeGreaterThan(0) with exact counts and lines
+- [x] 3.3 Pure analyze() function extracted — testable without VS Code
+
+## Phase 5: Documentation
+- [x] 5.1 PRD.md — 18 rules, Java+Python, correct acceptance criteria
+- [x] 5.2 ARCHITECTURE.md — analyze.ts, 154 tests, Python support
+- [x] 5.3 TASKS.md — this file
+- [x] 5.4 DEMO_SCRIPT.md — Python scenes, correct vsix version, 18 rules
+- [x] 5.5 DECISIONS.md — all design decisions recorded
+- [x] 5.6 KNOWN_LIMITATIONS.md — single-file, no type resolution, except Exception: pass
+
+## Final state
+- **154 tests passing** across 39 test files
+- **18 rules**: 10 Java (RS-P01..RS-Q07) + 8 Python (PY-P01..PY-Q07)
+- **Version**: 1.0.1
+- **VSIX**: refactorsense-1.0.1.vsix
