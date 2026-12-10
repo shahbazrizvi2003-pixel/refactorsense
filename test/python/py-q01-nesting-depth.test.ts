@@ -15,8 +15,9 @@ async function check(file: string, options = {}) {
 describe('PY-Q01 nesting depth', () => {
   it('flags nesting deeper than 3', async () => {
     const findings = await check('py-q01-bad.py');
-    expect(findings.length).toBeGreaterThanOrEqual(1);
+    expect(findings.length).toBe(1);
     expect(findings[0].ruleId).toBe('PY-Q01');
+    expect(findings[0].line).toBe(7);
   });
 
   it('passes nesting at or below 3', async () => {
@@ -25,6 +26,8 @@ describe('PY-Q01 nesting depth', () => {
 
   it('respects custom maxNestingDepth', async () => {
     const findings = await check('py-q01-good.py', { maxNestingDepth: 1 });
-    expect(findings.length).toBeGreaterThan(0);
+    expect(findings.length).toBe(1);
+    expect(findings[0].ruleId).toBe('PY-Q01');
+    expect(findings[0].line).toBe(5);
   });
 });

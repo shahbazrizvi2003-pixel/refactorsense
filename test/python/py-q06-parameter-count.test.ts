@@ -15,8 +15,9 @@ async function check(file: string, options = {}) {
 describe('PY-Q06 parameter count', () => {
   it('flags functions with more than 4 parameters', async () => {
     const findings = await check('py-q06-bad.py');
-    expect(findings.length).toBeGreaterThanOrEqual(2);
-    for (const f of findings) expect(f.ruleId).toBe('PY-Q06');
+    expect(findings.length).toBe(2);
+    expect(findings.map(f => f.ruleId)).toEqual(['PY-Q06', 'PY-Q06']);
+    expect(findings.map(f => f.line)).toEqual([4, 8]);
   });
 
   it('passes functions with 4 or fewer parameters', async () => {
@@ -25,6 +26,7 @@ describe('PY-Q06 parameter count', () => {
 
   it('respects custom maxParameters', async () => {
     const findings = await check('py-q06-good.py', { maxParameters: 2 });
-    expect(findings.length).toBeGreaterThan(0);
+    expect(findings.length).toBe(2);
+    expect(findings.map(f => f.line)).toEqual([3, 6]);
   });
 });

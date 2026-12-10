@@ -13,9 +13,9 @@ describe('checkSyntax', () => {
     );
     const result = await checkSyntax(source);
     expect(result.ok).toBe(false);
-    expect(result.errors.length).toBeGreaterThan(0);
+    expect(result.errors.length).toBe(1);
     expect(result.errors[0].line).toBe(3); // `int x = ;`
-    expect(result.errors[0].message.length).toBeGreaterThan(0);
+    expect(result.errors[0].message).toBe('Syntax error: invalid syntax near line 3');
   });
 
   it('accepts valid source', async () => {

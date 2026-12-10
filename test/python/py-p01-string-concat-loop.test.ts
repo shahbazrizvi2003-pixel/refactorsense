@@ -15,11 +15,9 @@ async function check(file: string) {
 describe('PY-P01 string concatenation in a loop', () => {
   it('flags string + and += inside loops', async () => {
     const findings = await check('py-p01-bad.py');
-    expect(findings.length).toBeGreaterThanOrEqual(2);
-    for (const f of findings) {
-      expect(f.ruleId).toBe('PY-P01');
-      expect(f.line).toBeGreaterThan(0);
-    }
+    expect(findings.length).toBe(2);
+    expect(findings.map(f => f.ruleId)).toEqual(['PY-P01', 'PY-P01']);
+    expect(findings.map(f => f.line)).toEqual([7, 13]);
   });
 
   it('passes code that uses list and join', async () => {

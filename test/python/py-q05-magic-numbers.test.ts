@@ -15,8 +15,9 @@ async function check(file: string) {
 describe('PY-Q05 magic numbers', () => {
   it('flags numeric literals outside constants', async () => {
     const findings = await check('py-q05-bad.py');
-    expect(findings.length).toBeGreaterThanOrEqual(4); // 90, 50, 30, 5
-    for (const f of findings) expect(f.ruleId).toBe('PY-Q05');
+    expect(findings.length).toBe(4); // 90, 50, 30, 5
+    expect(findings.map(f => f.ruleId)).toEqual(['PY-Q05', 'PY-Q05', 'PY-Q05', 'PY-Q05']);
+    expect(findings.map(f => f.line)).toEqual([4, 6, 8, 9]);
   });
 
   it('passes when constants are used', async () => {

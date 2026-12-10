@@ -15,11 +15,9 @@ async function check(file: string) {
 describe('RS-P02 contains() in a loop', () => {
   it('flags .contains() call inside a loop', async () => {
     const findings = await check('p02-bad.java');
-    expect(findings.length).toBeGreaterThanOrEqual(1);
-    for (const f of findings) {
-      expect(f.ruleId).toBe('RS-P02');
-      expect(f.line).toBeGreaterThan(0);
-    }
+    expect(findings.length).toBe(1);
+    expect(findings[0].ruleId).toBe('RS-P02');
+    expect(findings[0].line).toBe(12);
   });
 
   it('passes clean code', async () => {

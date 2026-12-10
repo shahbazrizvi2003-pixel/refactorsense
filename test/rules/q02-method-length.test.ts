@@ -28,6 +28,8 @@ describe('RS-Q02 method length', () => {
   it('respects a custom maxMethodLines option', async () => {
     const findings = await check('q02-good.java', { maxMethodLines: 5 });
     // thirtyLines() has 30 lines — exceeds max of 5
-    expect(findings.length).toBeGreaterThan(0);
+    expect(findings.length).toBe(1);
+    expect(findings[0].ruleId).toBe('RS-Q02');
+    expect(findings[0].line).toBe(10);
   });
 });

@@ -16,10 +16,8 @@ describe('RS-Q03 empty catch block', () => {
   it('flags every empty catch block', async () => {
     const findings = await check('q03-bad.java');
     expect(findings.length).toBe(2);
-    for (const f of findings) {
-      expect(f.ruleId).toBe('RS-Q03');
-      expect(f.line).toBeGreaterThan(0);
-    }
+    expect(findings.map(f => f.ruleId)).toEqual(['RS-Q03', 'RS-Q03']);
+    expect(findings.map(f => f.line)).toEqual([5, 12]);
   });
 
   it('reports correct line numbers for the catch clauses', async () => {

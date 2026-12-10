@@ -26,6 +26,8 @@ describe('PY-Q07 cyclomatic complexity', () => {
 
   it('respects custom maxComplexity', async () => {
     const findings = await check('py-q07-good.py', { maxComplexity: 2 });
-    expect(findings.length).toBeGreaterThan(0);
+    expect(findings.length).toBe(1);
+    expect(findings[0].ruleId).toBe('PY-Q07');
+    expect(findings[0].line).toBe(3);
   });
 });

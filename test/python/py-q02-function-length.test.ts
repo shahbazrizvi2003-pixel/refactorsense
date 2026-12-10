@@ -26,6 +26,8 @@ describe('PY-Q02 function length', () => {
 
   it('respects custom maxFunctionLines', async () => {
     const findings = await check('py-q02-good.py', { maxFunctionLines: 0 });
-    expect(findings.length).toBeGreaterThan(0);
+    expect(findings.length).toBe(1);
+    expect(findings[0].ruleId).toBe('PY-Q02');
+    expect(findings[0].line).toBe(6);
   });
 });

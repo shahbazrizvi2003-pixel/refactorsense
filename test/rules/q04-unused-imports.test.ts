@@ -16,10 +16,8 @@ describe('RS-Q04 unused imports', () => {
   it('flags imported names that are never used', async () => {
     const findings = await check('q04-bad.java');
     expect(findings.length).toBe(2); // ArrayList, IOException
-    for (const f of findings) {
-      expect(f.ruleId).toBe('RS-Q04');
-      expect(f.line).toBeGreaterThan(0);
-    }
+    expect(findings.map(f => f.ruleId)).toEqual(['RS-Q04', 'RS-Q04']);
+    expect(findings.map(f => f.line)).toEqual([2, 3]);
   });
 
   it('passes when all imports are used', async () => {

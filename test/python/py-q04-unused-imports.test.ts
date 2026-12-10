@@ -15,8 +15,9 @@ async function check(file: string) {
 describe('PY-Q04 unused imports', () => {
   it('flags imported names that are never used', async () => {
     const findings = await check('py-q04-bad.py');
-    expect(findings.length).toBeGreaterThanOrEqual(3); // sys, json, re
-    for (const f of findings) expect(f.ruleId).toBe('PY-Q04');
+    expect(findings.length).toBe(3); // sys, json, re
+    expect(findings.map(f => f.ruleId)).toEqual(['PY-Q04', 'PY-Q04', 'PY-Q04']);
+    expect(findings.map(f => f.line)).toEqual([4, 5, 6]);
   });
 
   it('passes when all imports are used', async () => {

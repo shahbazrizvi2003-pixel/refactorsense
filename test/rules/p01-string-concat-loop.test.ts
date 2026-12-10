@@ -15,20 +15,8 @@ async function check(file: string) {
 describe('RS-P01 string concatenation in a loop', () => {
   it('flags + and += on a String inside a for and while loop', async () => {
     const findings = await check('p01-bad.java');
-    expect(findings.length).toBeGreaterThanOrEqual(2);
-    for (const f of findings) {
-      expect(f.ruleId).toBe('RS-P01');
-      expect(f.line).toBeGreaterThan(0);
-      expect(f.message.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('reports line numbers pointing inside the loop body', async () => {
-    const findings = await check('p01-bad.java');
-    const lines = findings.map(f => f.line);
-    // line 6: result = result + "x"   line 11: other += "y"
-    expect(lines).toContain(6);
-    expect(lines).toContain(11);
+    expect(findings.map(f => f.ruleId)).toEqual(['RS-P01', 'RS-P01']);
+    expect(findings.map(f => f.line)).toEqual([6, 11]);
   });
 
   it('passes clean code using StringBuilder', async () => {
@@ -64,5 +52,38 @@ describe('RS-P01 string concatenation in a loop', () => {
     const findings = p01StringConcatLoop.check(tree, source, {});
     expect(findings.length).toBe(1);
     expect(findings[0].ruleId).toBe('RS-P01');
+    expect(findings[0].line).toBe(5);
+  });
+
+  it('1.8 s += "x" on a String still fails', async () => {
+    const source = `class T {
+  void m() {
+    String s = "";
+    for (int i = 0; i < 10; i++) {
+      s += "x";
+    }
+  }
+}`;
+    const tree = await parseJava(source);
+    const findings = p01StringConcatLoop.check(tree, source, {});
+    expect(findings.length).toBe(1);
+    expect(findings[0].ruleId).toBe('RS-P01');
+    expect(findings[0].line).toBe(5);
+  });
+
+  it('1.8 s = s + i on a String still fails', async () => {
+    const source = `class T {
+  void m() {
+    String s = "";
+    for (int i = 0; i < 10; i++) {
+      s = s + i;
+    }
+  }
+}`;
+    const tree = await parseJava(source);
+    const findings = p01StringConcatLoop.check(tree, source, {});
+    expect(findings.length).toBe(1);
+    expect(findings[0].ruleId).toBe('RS-P01');
+    expect(findings[0].line).toBe(5);
   });
 });

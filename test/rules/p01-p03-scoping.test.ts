@@ -38,7 +38,7 @@ class T {
 }`);
     // Only methodA should produce a finding
     expect(findings.length).toBe(1);
-    expect(findings[0].line).toBeGreaterThanOrEqual(6); // methodA's loop
+    expect(findings[0].line).toBe(6); // methodA: t = t + "x"
   });
 
   it('String parameter is recognised as a string variable', async () => {
@@ -87,7 +87,7 @@ class T {
 }`);
     // Only methodA should produce a finding
     expect(findings.length).toBe(1);
-    expect(findings[0].line).toBeGreaterThanOrEqual(6);
+    expect(findings[0].line).toBe(6);
   });
 
   it('Integer field not updated in a loop must not flag', async () => {

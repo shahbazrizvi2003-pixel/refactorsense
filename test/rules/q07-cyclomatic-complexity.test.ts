@@ -27,6 +27,8 @@ describe('RS-Q07 cyclomatic complexity', () => {
 
   it('respects custom maxComplexity option', async () => {
     const findings = await check('q07-good.java', { maxComplexity: 2 });
-    expect(findings.length).toBeGreaterThan(0);
+    expect(findings.length).toBe(1);
+    expect(findings[0].ruleId).toBe('RS-Q07');
+    expect(findings[0].line).toBe(3);
   });
 });

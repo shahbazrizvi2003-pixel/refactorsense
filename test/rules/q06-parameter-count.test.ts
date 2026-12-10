@@ -16,10 +16,8 @@ describe('RS-Q06 parameter count', () => {
   it('flags methods with more than 4 parameters (default threshold)', async () => {
     const findings = await check('q06-bad.java');
     expect(findings.length).toBe(2);
-    for (const f of findings) {
-      expect(f.ruleId).toBe('RS-Q06');
-      expect(f.line).toBeGreaterThan(0);
-    }
+    expect(findings.map(f => f.ruleId)).toEqual(['RS-Q06', 'RS-Q06']);
+    expect(findings.map(f => f.line)).toEqual([3, 8]);
   });
 
   it('reports line numbers for the offending methods', async () => {
@@ -37,6 +35,8 @@ describe('RS-Q06 parameter count', () => {
   it('respects a custom maxParameters option', async () => {
     // With max=2, the 4-param method in good file should also fail
     const findings = await check('q06-good.java', { maxParameters: 2 });
-    expect(findings.length).toBeGreaterThan(0);
+    expect(findings.length).toBe(1);
+    expect(findings[0].ruleId).toBe('RS-Q06');
+    expect(findings[0].line).toBe(3);
   });
 });

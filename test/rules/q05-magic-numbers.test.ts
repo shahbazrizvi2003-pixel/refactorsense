@@ -15,11 +15,9 @@ async function check(file: string) {
 describe('RS-Q05 magic numbers', () => {
   it('flags numeric literals outside constants', async () => {
     const findings = await check('q05-bad.java');
-    expect(findings.length).toBeGreaterThanOrEqual(4); // 42, 0.15, 3, 100
-    for (const f of findings) {
-      expect(f.ruleId).toBe('RS-Q05');
-      expect(f.line).toBeGreaterThan(0);
-    }
+    expect(findings.length).toBe(4); // 42, 0.15, 3, 100
+    expect(findings.map(f => f.ruleId)).toEqual(['RS-Q05', 'RS-Q05', 'RS-Q05', 'RS-Q05']);
+    expect(findings.map(f => f.line)).toEqual([3, 4, 5, 6]);
   });
 
   it('allows 0, 1, -1 anywhere', async () => {

@@ -28,15 +28,16 @@ describe('Python syntax check', () => {
   it('detects an unclosed bracket with a line number', async () => {
     const result = await check('py-syntax-unclosed-bracket.py');
     expect(result.ok).toBe(false);
-    expect(result.errors.length).toBeGreaterThan(0);
-    expect(result.errors[0].line).toBeGreaterThan(0);
-    expect(result.errors[0].message.length).toBeGreaterThan(0);
+    expect(result.errors.length).toBe(1);
+    expect(result.errors[0].line).toBe(2);
+    expect(result.errors[0].message).toBe('Syntax error: invalid syntax near line 2');
   });
 
   it('detects a missing colon with a line number', async () => {
     const result = await check('py-syntax-missing-colon.py');
     expect(result.ok).toBe(false);
-    expect(result.errors.length).toBeGreaterThan(0);
-    expect(result.errors[0].line).toBeGreaterThan(0);
+    expect(result.errors.length).toBe(1);
+    expect(result.errors[0].line).toBe(2);
+    expect(result.errors[0].message).toBe('Syntax error: invalid syntax near line 2');
   });
 });

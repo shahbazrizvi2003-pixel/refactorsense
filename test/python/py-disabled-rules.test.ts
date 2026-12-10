@@ -49,14 +49,17 @@ describe('1.2 Python disabledRules', () => {
 
   it('a disabled Python rule is not in the results and not counted in total', async () => {
     const source = `
-s = ""
-for i in range(10):
-    s += str(i)
+def m():
+    s = ""
+    for i in range(10):
+        s += str(i)
 `;
-    // Without disabling, PY-P01 fires
+    // Without disabling, PY-P01 fires once on the += in m()
     const tree = await parsePython(source);
     const p01 = pythonRegistry.find(r => r.id === 'PY-P01')!;
-    expect(p01.check(tree, source, {}).length).toBeGreaterThan(0);
+    const p01Findings = p01.check(tree, source, {});
+    expect(p01Findings.length).toBe(1);
+    expect(p01Findings[0].line).toBe(5);
 
     // With PY-P01 disabled: it must not appear and total must be 7
     const { results, gate } = await runWithDisabled(source, ['PY-P01']);
