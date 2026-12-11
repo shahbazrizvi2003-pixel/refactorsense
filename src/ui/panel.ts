@@ -350,7 +350,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       const passCount = rules.filter(r =>  r.passed).length;
       const catId = 'cat-' + label.replace(/\s/g,'');
 
-      let h = '<div class="cat-header" onclick="toggleCat(\'' + catId + '\')">'
+      let h = '<div class="cat-header" data-cat="' + catId + '">'
             + '<span class="cat-icon">' + icon + '</span>'
             + '<span class="cat-label">' + esc(label) + '</span>'
             + '<span class="cat-score">'
@@ -392,8 +392,15 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       const body = document.getElementById(id);
       const tog  = document.getElementById('tog-' + id);
       if (!body) return;
-      body.classList.toggle('collapsed');
-      if (tog) tog.textContent = body.classList.contains('collapsed') ? '\u25b6' : '\u25bc';
+      if (body.classList.contains('collapsed')) {
+        body.classList.remove('collapsed');
+        body.style.maxHeight = body.scrollHeight + 'px';
+        if (tog) tog.textContent = '\u25bc';
+      } else {
+        body.style.maxHeight = body.scrollHeight + 'px';
+        requestAnimationFrame(() => { body.classList.add('collapsed'); });
+        if (tog) tog.textContent = '\u25b6';
+      }
     }
 
     // ── Render gate result ────────────────────────────────────────────
@@ -431,6 +438,14 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       // Set initial cat-body max-height for smooth collapse
       results.querySelectorAll('.cat-body').forEach(function(el) {
         el.style.maxHeight = el.scrollHeight + 'px';
+      });
+
+      // Collapsible category headers — event delegation (CSP-safe)
+      results.querySelectorAll('.cat-header').forEach(function(el) {
+        el.addEventListener('click', function() {
+          const catId = el.getAttribute('data-cat');
+          if (catId) toggleCat(catId);
+        });
       });
 
       // Click handlers for failing rules
