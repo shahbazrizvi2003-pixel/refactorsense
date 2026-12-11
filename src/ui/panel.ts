@@ -2,10 +2,10 @@ import * as vscode from 'vscode';
 import type { GateResult } from '../gate/gate';
 
 export type PanelMessage =
-  | { type: 'gateResult'; data: GateResult }
-  | { type: 'parseError'; line: number; message: string }
+  | { type: 'gateResult'; data: GateResult; fileName: string }
+  | { type: 'parseError'; line: number; message: string; fileName: string }
   | { type: 'notJava' }
-  | { type: 'running'; language: 'java' | 'python' };
+  | { type: 'running'; language: 'java' | 'python'; fileName: string };
 
 export class RefactorSensePanel implements vscode.WebviewViewProvider {
   public static readonly viewId = 'refactorsense.panel';
@@ -74,7 +74,6 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
   <title>RefactorSense</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
       font-family: var(--vscode-font-family);
       font-size: var(--vscode-font-size);
@@ -114,13 +113,39 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     /* ── Status header ── */
     #header {
       padding: 8px 10px; border-radius: 4px;
-      font-weight: 600; font-size: 1em; margin-bottom: 10px;
+      font-weight: 600; font-size: 1em; margin-bottom: 4px;
       transition: background 0.2s;
     }
-    #header.allowed  { background: #2d7d2d; color: #fff; }
-    #header.blocked  { background: #c0392b; color: #fff; }
-    #header.idle     { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
-    #header.running  { background: #1a5276; color: #fff; }
+    #header.allowed { background: #2d7d2d; color: #fff; }
+    #header.blocked { background: #c0392b; color: #fff; }
+    #header.idle    { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+    #header.running { background: #1a5276; color: #fff; }
+
+    /* ── File name under header ── */
+    #file-name {
+      font-size: 0.75em; color: var(--vscode-descriptionForeground);
+      margin-bottom: 6px; padding-left: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* ── Progress bar ── */
+    #progress-bar {
+      height: 3px; border-radius: 2px; margin-bottom: 8px;
+      background: var(--vscode-panel-border, #444);
+      display: none;
+      overflow: hidden;
+    }
+    #progress-bar.active { display: block; }
+    #progress-fill {
+      height: 100%; width: 0%; border-radius: 2px;
+      background: #2196f3;
+      animation: progress-anim 1.4s ease-in-out infinite;
+    }
+    @keyframes progress-anim {
+      0%   { width: 0%;   margin-left: 0%; }
+      50%  { width: 60%;  margin-left: 20%; }
+      100% { width: 0%;   margin-left: 100%; }
+    }
 
     /* ── Error box ── */
     #error-box {
@@ -131,46 +156,29 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       color: var(--vscode-foreground);
     }
 
-    /* ── Results ── */
-    .section-title {
-      font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.08em;
-      color: var(--vscode-descriptionForeground); margin: 10px 0 4px;
-    }
-    .finding {
-      display: flex; align-items: flex-start; gap: 6px;
-      padding: 5px 6px; border-radius: 3px; margin-bottom: 2px; font-size: 0.88em;
-    }
-    .finding.passed { color: #4caf50; }
-    .finding.failed { color: #f44747; cursor: pointer; }
-    .finding.failed:hover { background: var(--vscode-list-hoverBackground); border-radius: 3px; }
-    .badge {
-      flex-shrink: 0; font-size: 0.72em; font-weight: 700;
-      padding: 1px 5px; border-radius: 3px;
-      background: var(--vscode-badge-background);
-      color: var(--vscode-badge-foreground);
-    }
-    .detail { flex: 1; line-height: 1.4; }
-    .line-hint { font-size: 0.78em; color: var(--vscode-descriptionForeground); margin-top: 1px; }
-
-    /* ── Category grouping (Option B) ── */
+    /* ── Category grouping ── */
     .cat-header {
       display: flex; align-items: center; gap: 6px;
-      margin: 12px 0 4px; padding: 4px 0;
-      border-bottom: 1px solid var(--vscode-panel-border, #444);
+      margin: 10px 0 2px; padding: 5px 6px;
+      border-radius: 3px; cursor: pointer;
+      background: var(--vscode-list-hoverBackground, rgba(255,255,255,0.04));
+      user-select: none;
     }
-    .cat-icon { font-size: 1em; }
-    .cat-label {
-      font-size: 0.8em; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.06em; flex: 1;
-    }
+    .cat-header:hover { background: var(--vscode-list-hoverBackground); }
+    .cat-toggle { font-size: 0.65em; color: var(--vscode-descriptionForeground); margin-left: auto; }
+    .cat-icon { font-size: 0.95em; }
+    .cat-label { font-size: 0.8em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; flex: 1; }
     .cat-score { font-size: 0.75em; display: flex; gap: 6px; }
     .score-fail { color: #f44747; font-weight: 600; }
     .score-pass { color: #4caf50; font-weight: 600; }
+    .cat-body { overflow: hidden; transition: max-height 0.2s ease; }
+    .cat-body.collapsed { max-height: 0 !important; }
 
+    /* ── Rule rows ── */
     .rule-item {
       display: flex; align-items: flex-start; gap: 6px;
-      padding: 4px 6px; border-radius: 3px; margin-bottom: 2px;
-      font-size: 0.85em;
+      padding: 4px 6px; border-radius: 3px; margin-bottom: 1px;
+      font-size: 0.85em; position: relative;
     }
     .rule-icon { flex-shrink: 0; font-size: 0.9em; margin-top: 1px; width: 14px; }
     .rule-id {
@@ -178,17 +186,29 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       padding: 1px 5px; border-radius: 3px; margin-top: 1px;
       background: var(--vscode-badge-background);
       color: var(--vscode-badge-foreground);
+      cursor: help;
     }
     .rule-detail { flex: 1; }
-    .rule-title  { flex: 1; color: var(--vscode-descriptionForeground); }
+    .rule-title  { flex: 1; color: var(--vscode-descriptionForeground); font-size: 0.9em; }
     .rule-msg    { line-height: 1.4; }
     .rule-line   { font-size: 0.78em; color: var(--vscode-descriptionForeground); margin-top: 1px; }
-
     .rule-pass { color: #4caf50; }
     .rule-fail { color: #f44747; cursor: pointer; }
     .rule-fail:hover { background: var(--vscode-list-hoverBackground); }
 
-    /* ── Rule list ── */
+    /* ── Tooltip ── */
+    .tooltip {
+      display: none; position: absolute; left: 0; top: 100%;
+      background: var(--vscode-editorHoverWidget-background, #252526);
+      border: 1px solid var(--vscode-editorHoverWidget-border, #454545);
+      color: var(--vscode-editorHoverWidget-foreground, #ccc);
+      font-size: 0.78em; padding: 5px 8px; border-radius: 4px;
+      z-index: 100; white-space: normal; max-width: 240px;
+      line-height: 1.4; pointer-events: none;
+    }
+    .rule-item:hover .tooltip { display: block; }
+
+    /* ── Static rule list (before first run) ── */
     #rules-list {
       margin-top: 14px;
       border-top: 1px solid var(--vscode-panel-border, #444);
@@ -229,13 +249,15 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
   </div>
 
   <div id="header" class="idle">Open a Java or Python file and press Run</div>
+  <div id="file-name"></div>
+  <div id="progress-bar"><div id="progress-fill"></div></div>
   <div id="error-box"></div>
   <div id="results"></div>
 
   <div id="rules-list">
     <div class="rules-title">&#10003; Java Rules (10)</div>
     <div class="rule-row"><div class="dot"></div>RS-P01 &mdash; No string concat in a loop</div>
-    <div class="rule-row"><div class="dot"></div>RS-P02 &mdash; No contains() in a loop</div>
+    <div class="rule-row"><div class="dot"></div>RS-P02 &mdash; No contains() on List in a loop</div>
     <div class="rule-row"><div class="dot"></div>RS-P03 &mdash; No autoboxing in a loop</div>
     <div class="rule-row"><div class="dot"></div>RS-Q01 &mdash; Nesting depth &le; 3</div>
     <div class="rule-row"><div class="dot"></div>RS-Q02 &mdash; Method length &le; 30 lines</div>
@@ -244,70 +266,141 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     <div class="rule-row"><div class="dot"></div>RS-Q05 &mdash; No magic numbers</div>
     <div class="rule-row"><div class="dot"></div>RS-Q06 &mdash; Max 4 parameters</div>
     <div class="rule-row"><div class="dot"></div>RS-Q07 &mdash; Complexity &le; 10</div>
-
     <div class="rules-title" style="margin-top:10px">&#10003; Python Rules (8)</div>
     <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-P01 &mdash; No string concat in a loop</div>
     <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q01 &mdash; Nesting depth &le; 3</div>
     <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q02 &mdash; Function length &le; 30 lines</div>
-    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q03 &mdash; No bare except clauses</div>
+    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q03 &mdash; No bare except</div>
     <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q04 &mdash; No unused imports</div>
     <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q05 &mdash; No magic numbers</div>
     <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q06 &mdash; Max 4 parameters</div>
     <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q07 &mdash; Complexity &le; 10</div>
   </div>
 
-  <div id="footer">
-    Developed by Shahbaz Rizvi
-  </div>
+  <div id="footer">Developed by Shahbaz Rizvi</div>
 
   <script nonce="${nonce}">
     const vscode    = acquireVsCodeApi();
     const header    = document.getElementById('header');
+    const fileName  = document.getElementById('file-name');
+    const progress  = document.getElementById('progress-bar');
     const errorBox  = document.getElementById('error-box');
     const results   = document.getElementById('results');
     const rulesList = document.getElementById('rules-list');
 
-    // ── Button handlers ─────────────────────────────────────────────
+    // ── Rule tooltips (what each rule checks) ─────────────────────────
+    const TOOLTIPS = {
+      'RS-P01': 'Flags string += or + inside a loop. Use StringBuilder instead.',
+      'RS-P02': 'Flags List.contains() inside a loop. Use a HashSet for O(1) lookup.',
+      'RS-P03': 'Flags Integer/Long/Double updated in a loop. Use a primitive type.',
+      'RS-Q01': 'Nesting depth > 3. Flatten nested if/for/while blocks.',
+      'RS-Q02': 'Method body > 30 lines. Split into smaller methods.',
+      'RS-Q03': 'Empty catch block. At minimum log the exception.',
+      'RS-Q04': 'Unused import. Remove it.',
+      'RS-Q05': 'Magic number outside a constant. Assign it a name.',
+      'RS-Q06': 'More than 4 parameters. Use an object or builder.',
+      'RS-Q07': 'Cyclomatic complexity > 10. Split the method.',
+      'PY-P01': 'String += inside a loop. Use a list and "".join().',
+      'PY-Q01': 'Nesting depth > 3. Flatten nested blocks.',
+      'PY-Q02': 'Function body > 30 lines. Split into smaller functions.',
+      'PY-Q03': 'Bare except: catches everything. Catch a specific type.',
+      'PY-Q04': 'Unused import. Remove it.',
+      'PY-Q05': 'Magic number outside a constant. Assign it a name.',
+      'PY-Q06': 'More than 4 parameters. Use dataclasses or **kwargs.',
+      'PY-Q07': 'Cyclomatic complexity > 10. Split the function.',
+    };
+
+    // ── Button handlers ───────────────────────────────────────────────
     document.getElementById('btn-run').addEventListener('click', function() {
-      header.className = 'running';
-      header.textContent = 'Analysing current file\u2026';
-      errorBox.style.display = 'none';
-      results.innerHTML = '';
+      startProgress('Analysing current file\u2026');
       vscode.postMessage({ type: 'runCurrent' });
     });
     document.getElementById('btn-open').addEventListener('click', function() {
-      header.className = 'running';
-      header.textContent = 'Opening file\u2026';
-      errorBox.style.display = 'none';
-      results.innerHTML = '';
+      startProgress('Opening file\u2026');
       vscode.postMessage({ type: 'openAndRun' });
     });
-
     document.getElementById('btn-refresh').addEventListener('click', function() {
-      header.className = 'running';
-      header.textContent = 'Refreshing\u2026';
-      errorBox.style.display = 'none';
-      results.innerHTML = '';
+      startProgress('Refreshing\u2026');
       vscode.postMessage({ type: 'runCurrent' });
     });
 
-    function jumpTo(line) {
-      vscode.postMessage({ type: 'jumpToLine', line });
+    function startProgress(msg) {
+      header.className = 'running';
+      header.textContent = msg;
+      fileName.textContent = '';
+      progress.classList.add('active');
+      errorBox.style.display = 'none';
+      results.innerHTML = '';
     }
 
-    function runCurrent() {}  // kept for safety, not used
-    function openAndRun() {} // kept for safety, not used
+    function stopProgress() {
+      progress.classList.remove('active');
+    }
 
-    // ── HTML helpers ─────────────────────────────────────────────────
     function esc(s) {
       return String(s)
         .replace(/&/g,'&amp;').replace(/</g,'&lt;')
         .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
-    // ── Render gate result — Option B: grouped by category ───────────
-    function renderGate(data) {
+    // ── Category rendering with collapsible sections ──────────────────
+    function renderCategory(label, icon, rules) {
+      if (!rules.length) return '';
+      const failCount = rules.filter(r => !r.passed).length;
+      const passCount = rules.filter(r =>  r.passed).length;
+      const catId = 'cat-' + label.replace(/\s/g,'');
+
+      let h = '<div class="cat-header" onclick="toggleCat(\'' + catId + '\')">'
+            + '<span class="cat-icon">' + icon + '</span>'
+            + '<span class="cat-label">' + esc(label) + '</span>'
+            + '<span class="cat-score">'
+            + (failCount > 0 ? '<span class="score-fail">\u2717 ' + failCount + '</span>' : '')
+            + (passCount > 0 ? '<span class="score-pass">\u2713 ' + passCount + '</span>' : '')
+            + '</span>'
+            + '<span class="cat-toggle" id="tog-' + catId + '">\u25bc</span>'
+            + '</div>'
+            + '<div class="cat-body" id="' + catId + '">';
+
+      for (const r of rules) {
+        const tip = TOOLTIPS[r.ruleId] || '';
+        if (r.passed) {
+          h += '<div class="rule-item rule-pass">'
+             + '<span class="rule-icon">\u2713</span>'
+             + '<span class="rule-id" title="' + esc(tip) + '">' + esc(r.ruleId) + '</span>'
+             + '<span class="rule-title">' + esc(r.title) + '</span>'
+             + '<div class="tooltip">' + esc(tip) + '</div>'
+             + '</div>';
+        } else {
+          for (const f of r.findings) {
+            h += '<div class="rule-item rule-fail" data-line="' + f.line + '">'
+               + '<span class="rule-icon">\u2717</span>'
+               + '<span class="rule-id">' + esc(r.ruleId) + '</span>'
+               + '<div class="rule-detail">'
+               + '<div class="rule-msg">' + esc(f.message) + '</div>'
+               + (f.line > 0 ? '<div class="rule-line">line ' + f.line + ' &rarr; click to jump</div>' : '')
+               + '</div>'
+               + '<div class="tooltip">' + esc(tip) + '</div>'
+               + '</div>';
+          }
+        }
+      }
+      h += '</div>'; // end cat-body
+      return h;
+    }
+
+    function toggleCat(id) {
+      const body = document.getElementById(id);
+      const tog  = document.getElementById('tog-' + id);
+      if (!body) return;
+      body.classList.toggle('collapsed');
+      if (tog) tog.textContent = body.classList.contains('collapsed') ? '\u25b6' : '\u25bc';
+    }
+
+    // ── Render gate result ────────────────────────────────────────────
+    function renderGate(data, file) {
+      stopProgress();
       errorBox.style.display = 'none';
+      fileName.textContent = file ? '\ud83d\udcc4 ' + file : '';
 
       if (data.parseError) {
         header.className = 'blocked';
@@ -325,62 +418,28 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
         ? '\u2713 Allowed \u2014 ' + data.passedCount + ' of ' + data.totalCount + ' rules passed'
         : '\u2717 Blocked \u2014 ' + data.passedCount + ' of ' + data.totalCount + ' passed (need ' + data.minPass + ')';
 
-      // Split into Performance and Quality categories
       const perf    = data.results.filter(r => r.category === 'performance');
       const quality = data.results.filter(r => r.category !== 'performance');
 
-      function renderCategory(label, icon, rules) {
-        if (!rules.length) return '';
-        const failCount = rules.filter(r => !r.passed).length;
-        const passCount = rules.filter(r => r.passed).length;
-        let h = '<div class="cat-header">'
-              + '<span class="cat-icon">' + icon + '</span>'
-              + '<span class="cat-label">' + label + '</span>'
-              + '<span class="cat-score">'
-              + (failCount > 0 ? '<span class="score-fail">\u2717 ' + failCount + ' failed</span>' : '')
-              + (failCount > 0 && passCount > 0 ? ' &nbsp; ' : '')
-              + (passCount > 0 ? '<span class="score-pass">\u2713 ' + passCount + ' passed</span>' : '')
-              + '</span>'
-              + '</div>';
-
-        for (const r of rules) {
-          if (r.passed) {
-            h += '<div class="rule-item rule-pass">'
-               + '<span class="rule-icon">\u2713</span>'
-               + '<span class="rule-id">' + esc(r.ruleId) + '</span>'
-               + '<span class="rule-title">' + esc(r.title) + '</span>'
-               + '</div>';
-          } else {
-            for (const f of r.findings) {
-              h += '<div class="rule-item rule-fail" data-line="' + f.line + '">'
-                 + '<span class="rule-icon">\u2717</span>'
-                 + '<span class="rule-id">' + esc(r.ruleId) + '</span>'
-                 + '<div class="rule-detail">'
-                 + '<div class="rule-msg">' + esc(f.message) + '</div>'
-                 + (f.line > 0 ? '<div class="rule-line">line ' + f.line + ' &nbsp;\u2192 click to jump</div>' : '')
-                 + '</div>'
-                 + '</div>';
-            }
-          }
-        }
-        return h;
-      }
-
       let html = '';
       if (perf.length)    html += renderCategory('Performance', '\u26a1', perf);
-      if (quality.length) html += renderCategory('Quality',     '\ud83c\udfc6', quality);
+      if (quality.length) html += renderCategory('Quality', '\ud83c\udfc6', quality);
 
       results.innerHTML = html;
+      rulesList.style.display = 'none';
 
-      // Attach click handlers to failing rule rows
+      // Set initial cat-body max-height for smooth collapse
+      results.querySelectorAll('.cat-body').forEach(function(el) {
+        el.style.maxHeight = el.scrollHeight + 'px';
+      });
+
+      // Click handlers for failing rules
       results.querySelectorAll('.rule-fail').forEach(function(el) {
         el.addEventListener('click', function() {
           const line = parseInt(el.getAttribute('data-line') || '0', 10);
           if (line > 0) vscode.postMessage({ type: 'jumpToLine', line: line });
         });
       });
-
-      rulesList.style.display = 'none';
     }
 
     // ── Message listener ──────────────────────────────────────────────
@@ -388,27 +447,28 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       const m = e.data;
 
       if (m.type === 'running') {
-        const lang = m.language === 'python' ? '🐍 Python' : '☕ Java';
-        header.className = 'running';
-        header.textContent = 'Analysing ' + lang + ' file\u2026';
-        errorBox.style.display = 'none';
-        results.innerHTML = '';
-        rulesList.style.display = 'block';
+        const lang = m.language === 'python' ? '\ud83d\udc0d Python' : '\u2615 Java';
+        startProgress('Analysing ' + lang + ' file\u2026');
+        fileName.textContent = m.fileName ? '\ud83d\udcc4 ' + m.fileName : '';
 
       } else if (m.type === 'gateResult') {
-        renderGate(m.data);
+        renderGate(m.data, m.fileName);
 
       } else if (m.type === 'parseError') {
+        stopProgress();
         header.className = 'blocked';
         header.textContent = '\u2717 Blocked \u2014 Syntax Error';
+        fileName.textContent = m.fileName ? '\ud83d\udcc4 ' + m.fileName : '';
         errorBox.style.display = 'block';
         errorBox.textContent = 'Line ' + m.line + ': ' + m.message;
         results.innerHTML = '';
         rulesList.style.display = 'block';
 
       } else if (m.type === 'notJava') {
+        stopProgress();
         header.className = 'idle';
         header.textContent = 'Not supported \u2014 open a .java or .py file';
+        fileName.textContent = '';
         errorBox.style.display = 'none';
         results.innerHTML = '';
         rulesList.style.display = 'block';

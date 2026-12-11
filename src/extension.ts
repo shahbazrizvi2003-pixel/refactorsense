@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as path from 'node:path';
 import { configureParser } from './parser/java-parser';
 import { configurePythonParser } from './parser/python-parser';
 import { registry } from './rules/registry';
@@ -144,7 +145,8 @@ export function activate(context: vscode.ExtensionContext): void {
       const isPython = langId === 'python';
       const isJava   = langId === 'java';
 
-      panel.post({ type: 'running', language: isPython ? 'python' : 'java' });
+      panel.post({ type: 'running', language: isPython ? 'python' : 'java',
+                   fileName: path.basename(filePath) });
 
       if (!isJava && !isPython) {
         panel.post({ type: 'notJava' });
@@ -169,7 +171,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
       if (gate.parseError) {
         log(`Syntax error at line ${gate.parseError.line}: ${gate.parseError.message}`);
-        panel.post({ type: 'parseError', line: gate.parseError.line, message: gate.parseError.message });
+        panel.post({ type: 'parseError', line: gate.parseError.line,
+                     message: gate.parseError.message, fileName: path.basename(filePath) });
         statusBarItem.text = '$(error) Syntax error';
         vscode.window.showErrorMessage(`RefactorSense blocked: syntax error at line ${gate.parseError.line}`);
         return;
@@ -197,7 +200,7 @@ export function activate(context: vscode.ExtensionContext): void {
       log(`Gate: ${gate.allowed ? 'ALLOWED' : 'BLOCKED'}`);
       updateDiagnostics(filePath, gate);
       updateStatusBar(gate);
-      panel.post({ type: 'gateResult', data: gate });
+      panel.post({ type: 'gateResult', data: gate, fileName: path.basename(filePath) });
 
       if (gate.allowed) {
         vscode.window.showInformationMessage(`RefactorSense: ${gate.passedCount}/${gate.totalCount} passed — running file…`);
