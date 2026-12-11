@@ -80,17 +80,26 @@ export function activate(context: vscode.ExtensionContext): void {
     })
   );
 
-  // 6. Clear panel when a Java/Python file is closed — Bug 2 fix
+  // 6. Clear panel when a Java/Python file is closed
   context.subscriptions.push(
     vscode.workspace.onDidCloseTextDocument(doc => {
-      if (doc.languageId === 'java' || doc.languageId === 'python') {
-        // If the closed file was the last tracked one, clear tracking and panel
-        if (lastJavaOrPythonEditor?.document === doc) {
-          lastJavaOrPythonEditor = undefined;
-          panel.post({ type: 'notJava' });
-          diagnosticCollection.delete(doc.uri);
-          statusBarItem.text = '$(search) RefactorSense';
-        }
+      // Clear if the closed file was the tracked one (compare by URI string)
+      if (lastJavaOrPythonEditor?.document.uri.toString() === doc.uri.toString()) {
+        lastJavaOrPythonEditor = undefined;
+        panel.post({ type: 'notJava' });
+        diagnosticCollection.clear();
+        statusBarItem.text = '$(search) RefactorSense';
+        return;
+      }
+      // Also clear if no Java/Python file is open at all
+      const anyOpen = vscode.workspace.textDocuments.some(
+        d => !d.isClosed && (d.languageId === 'java' || d.languageId === 'python')
+      );
+      if (!anyOpen) {
+        lastJavaOrPythonEditor = undefined;
+        panel.post({ type: 'notJava' });
+        diagnosticCollection.clear();
+        statusBarItem.text = '$(search) RefactorSense';
       }
     })
   );

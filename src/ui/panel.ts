@@ -371,7 +371,10 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
              + '<div class="tooltip">' + esc(tip) + '</div>'
              + '</div>';
         } else {
-          for (const f of r.findings) {
+          // Cap findings shown per rule at 3 to avoid flooding the panel
+          const shown = r.findings.slice(0, 3);
+          const extra = r.findings.length - shown.length;
+          for (const f of shown) {
             h += '<div class="rule-item rule-fail" data-line="' + f.line + '">'
                + '<span class="rule-icon">\u2717</span>'
                + '<span class="rule-id">' + esc(r.ruleId) + '</span>'
@@ -380,6 +383,11 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
                + (f.line > 0 ? '<div class="rule-line">line ' + f.line + ' &rarr; click to jump</div>' : '')
                + '</div>'
                + '<div class="tooltip">' + esc(tip) + '</div>'
+               + '</div>';
+          }
+          if (extra > 0) {
+            h += '<div class="rule-item" style="color:var(--vscode-descriptionForeground);padding-left:26px;font-size:0.8em">'
+               + '+ ' + extra + ' more finding' + (extra > 1 ? 's' : '') + ' (see Output channel for all)'
                + '</div>';
           }
         }
