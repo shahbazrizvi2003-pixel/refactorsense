@@ -1,20 +1,32 @@
 import type { Node } from 'web-tree-sitter';
 import type { PythonFinding, PythonRule, PythonRuleOptions } from './rule-python';
 
+// Each of these adds one independent path through the function.
+// `with` is NOT a decision — it has no alternate branch.
 const DECISION_TYPES = new Set([
   'if_statement', 'elif_clause',
   'for_statement', 'while_statement',
-  'except_clause', 'with_statement',
-  'boolean_operator', // and / or
+  'except_clause',
+  'case_clause',          // match/case arm (Python 3.10+)
+  'boolean_operator',     // and / or
   'conditional_expression', // ternary
 ]);
 
+// Nested scopes are measured separately; they must not inflate the outer
+// function's complexity.
+const NESTED_SCOPE_TYPES = new Set([
+  'function_definition',
+  'class_definition',
+  'lambda',
+]);
+
 function countDecisions(node: Node): number {
-  let count = 0;
-  if (DECISION_TYPES.has(node.type)) count++;
+  let count = DECISION_TYPES.has(node.type) ? 1 : 0;
   for (let i = 0; i < node.childCount; i++) {
     const c = node.child(i);
-    if (c) count += countDecisions(c);
+    if (!c) continue;
+    if (NESTED_SCOPE_TYPES.has(c.type)) continue;
+    count += countDecisions(c);
   }
   return count;
 }

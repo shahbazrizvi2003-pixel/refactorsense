@@ -25,6 +25,15 @@ const METHOD_TYPES = new Set([
   'constructor_declaration',
 ]);
 
+/** Type bodies form their own field scope. */
+const BODY_TYPES = new Set([
+  'class_body',
+  'interface_body',
+  'enum_body',
+  'record_body',
+  'annotation_type_body',
+]);
+
 /** Collect String-typed variables from locals and parameters within a subtree. */
 function collectStringVars(node: Node, vars: Set<string>, shadowedByNonString: Set<string>): void {
   // local variable: String name = ...
@@ -56,10 +65,17 @@ function collectStringVars(node: Node, vars: Set<string>, shadowedByNonString: S
       }
     }
   }
-  // Recurse but do NOT descend into nested methods (lambdas etc.)
+  // Recurse but do NOT descend into nested methods or type bodies.
   for (let i = 0; i < node.childCount; i++) {
     const c = node.child(i);
-    if (c && !METHOD_TYPES.has(c.type)) collectStringVars(c, vars, shadowedByNonString);
+    if (
+      c &&
+      !METHOD_TYPES.has(c.type) &&
+      !BODY_TYPES.has(c.type) &&
+      c.type !== 'lambda_expression'
+    ) {
+      collectStringVars(c, vars, shadowedByNonString);
+    }
   }
 }
 
@@ -105,6 +121,9 @@ function isStringConcat(node: Node, stringVars: Set<string>): boolean {
 }
 
 function walkLoopBody(node: Node, stringVars: Set<string>, findings: Finding[]): void {
+  // A nested type has its own fields; do not use the outer method's vars.
+  if (BODY_TYPES.has(node.type)) return;
+
   if (isStringConcat(node, stringVars)) {
     findings.push({
       ruleId: 'RS-P01',
@@ -122,6 +141,7 @@ function walkLoopBody(node: Node, stringVars: Set<string>, findings: Finding[]):
 }
 
 function walkTree(node: Node, stringVars: Set<string>, findings: Finding[]): void {
+  if (BODY_TYPES.has(node.type)) return;
   if (LOOP_TYPES.has(node.type)) {
     for (let i = 0; i < node.childCount; i++) {
       const c = node.child(i);
@@ -146,18 +166,25 @@ function checkMethod(methodNode: Node, fieldVars: Set<string>, findings: Finding
   walkTree(methodNode, vars, findings);
 }
 
-/** Top-level: find all class bodies, collect fields, then check each method. */
+/** Top-level: find all type bodies, collect fields, then check each scope. */
 function walkRoot(node: Node, findings: Finding[]): void {
-  if (node.type === 'class_body') {
-    // Collect fields declared in this class
+  if (BODY_TYPES.has(node.type)) {
+    // Collect fields declared directly in this type
     const fieldVars = new Set<string>();
     collectStringFields(node, fieldVars);
-    // Check every method/constructor in this class
+    // Check every method/constructor and initializer in this type
     for (let i = 0; i < node.childCount; i++) {
       const c = node.child(i);
-      if (c && METHOD_TYPES.has(c.type)) {
+      if (!c) continue;
+      if (METHOD_TYPES.has(c.type) || c.type === 'block' || c.type === 'static_initializer') {
         checkMethod(c, fieldVars, findings);
       }
+    }
+    // Recurse so nested member types and local/anonymous classes are checked
+    // with their own fields instead of being skipped.
+    for (let i = 0; i < node.childCount; i++) {
+      const c = node.child(i);
+      if (c) walkRoot(c, findings);
     }
     return;
   }

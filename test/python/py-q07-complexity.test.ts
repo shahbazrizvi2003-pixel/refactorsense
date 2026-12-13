@@ -30,4 +30,38 @@ describe('PY-Q07 cyclomatic complexity', () => {
     expect(findings[0].ruleId).toBe('PY-Q07');
     expect(findings[0].line).toBe(3);
   });
+
+  it('does not count a with-statement as a branch', async () => {
+    const source = 'def f():\n    with open("x") as f:\n        pass\n';
+    const tree = await parsePython(source);
+    expect(pyQ07Complexity.check(tree, source, { maxComplexity: 1 })).toEqual([]);
+  });
+
+  it('counts match/case arms as branches', async () => {
+    const source =
+      'def f(x):\n' +
+      '    match x:\n' +
+      '        case 1:\n' +
+      '            pass\n' +
+      '        case 2:\n' +
+      '            pass\n';
+    const tree = await parsePython(source);
+    const findings = pyQ07Complexity.check(tree, source, { maxComplexity: 2 });
+    expect(findings.length).toBe(1);
+    expect(findings[0].message).toMatch(/complexity 3/);
+  });
+
+  it('measures nested functions separately', async () => {
+    const source =
+      'def outer():\n' +
+      '    def inner():\n' +
+      '        if 1: pass\n' +
+      '        if 2: pass\n' +
+      '        if 3: pass\n';
+    const tree = await parsePython(source);
+    const findings = pyQ07Complexity.check(tree, source, { maxComplexity: 1 });
+    // Only inner() is 4; outer() must stay at 1.
+    expect(findings.length).toBe(1);
+    expect(findings[0].line).toBe(2);
+  });
 });

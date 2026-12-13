@@ -10,8 +10,9 @@ import type { Finding, Rule } from './rule';
  * results, Set, HashSet, TreeSet, Map, String, Collection and var are NOT
  * flagged (decisions D2, D3).
  *
- * Flagged types: List, ArrayList, LinkedList, Vector (and their generic forms).
- * Collection is NOT flagged (D2 — could be a Set underneath).
+ * Scope: variable sets are built per method/constructor (and per class for
+ * fields), so a Set named `items` in one method is not confused with a List
+ * named `items` in another method (task 1.6).
  */
 
 const LOOP_TYPES = new Set([
@@ -21,55 +22,32 @@ const LOOP_TYPES = new Set([
   'do_statement',
 ]);
 
+const METHOD_TYPES = new Set([
+  'method_declaration',
+  'constructor_declaration',
+]);
+
+/** Type bodies: their members form a new scope. */
+const BODY_TYPES = new Set([
+  'class_body',
+  'interface_body',
+  'enum_body',
+  'record_body',
+  'annotation_type_body',
+]);
+
+const TYPE_TYPES = new Set([
+  'class_declaration',
+  'interface_declaration',
+  'enum_declaration',
+  'record_declaration',
+  'annotation_type_declaration',
+]);
+
 /** Types that should be flagged when used as a .contains() receiver in a loop. */
 const LIST_TYPES = new Set([
   'List', 'ArrayList', 'LinkedList', 'Vector',
 ]);
-
-/**
- * Collects variable names declared with a List-family type anywhere in the
- * given subtree (locals, parameters, fields).
- */
-function collectListVars(node: Node, vars: Set<string>): void {
-  // local variable: List<X> name = ...
-  if (node.type === 'local_variable_declaration') {
-    const typeNode = node.child(0);
-    if (typeNode && isListType(typeNode)) {
-      for (let i = 0; i < node.childCount; i++) {
-        const c = node.child(i);
-        if (c?.type === 'variable_declarator') {
-          const nameNode = c.childForFieldName('name');
-          if (nameNode) vars.add(nameNode.text);
-        }
-      }
-    }
-  }
-  // formal parameter: List<X> name
-  if (node.type === 'formal_parameter') {
-    const typeNode = node.childForFieldName('type');
-    if (typeNode && isListType(typeNode)) {
-      const nameNode = node.childForFieldName('name');
-      if (nameNode) vars.add(nameNode.text);
-    }
-  }
-  // field: List<X> name = ...
-  if (node.type === 'field_declaration') {
-    const typeNode = node.child(0);
-    if (typeNode && isListType(typeNode)) {
-      for (let i = 0; i < node.childCount; i++) {
-        const c = node.child(i);
-        if (c?.type === 'variable_declarator') {
-          const nameNode = c.childForFieldName('name');
-          if (nameNode) vars.add(nameNode.text);
-        }
-      }
-    }
-  }
-  for (let i = 0; i < node.childCount; i++) {
-    const c = node.child(i);
-    if (c) collectListVars(c, vars);
-  }
-}
 
 /** Returns true if a type node represents a List-family type. */
 function isListType(node: Node): boolean {
@@ -82,7 +60,66 @@ function isListType(node: Node): boolean {
   if (node.type === 'type_identifier') {
     return LIST_TYPES.has(node.text);
   }
+  // Qualified: java.util.List, java.util.ArrayList
+  if (node.type === 'scoped_type_identifier') {
+    const last = node.child(node.childCount - 1);
+    return last ? LIST_TYPES.has(last.text) : false;
+  }
   return false;
+}
+
+function addDeclaredNames(declaration: Node, vars: Set<string>, shadowed: Set<string>): void {
+  const typeNode = declaration.child(0);
+  const isList = typeNode ? isListType(typeNode) : false;
+  for (let i = 0; i < declaration.childCount; i++) {
+    const c = declaration.child(i);
+    if (c?.type !== 'variable_declarator') continue;
+    const name = c.childForFieldName('name');
+    if (!name) continue;
+    if (isList) vars.add(name.text);
+    else shadowed.add(name.text);
+  }
+}
+
+/** Collects List-typed fields declared directly in a type body. */
+function collectFieldVars(body: Node, vars: Set<string>): void {
+  for (let i = 0; i < body.childCount; i++) {
+    const c = body.child(i);
+    const typeNode = c?.child(0);
+    if (c?.type === 'field_declaration' && typeNode && isListType(typeNode)) {
+      for (let j = 0; j < c.childCount; j++) {
+        const d = c.child(j);
+        if (d?.type !== 'variable_declarator') continue;
+        const name = d.childForFieldName('name');
+        if (name) vars.add(name.text);
+      }
+    }
+  }
+}
+
+/**
+ * Collects List-typed locals/parameters in a method and records non-List
+ * declarations that shadow a field with the same name.
+ */
+function collectMethodVars(node: Node, vars: Set<string>, shadowed: Set<string>): void {
+  if (node.type === 'local_variable_declaration') {
+    addDeclaredNames(node, vars, shadowed);
+  }
+  if (node.type === 'formal_parameter') {
+    const typeNode = node.childForFieldName('type');
+    const name = node.childForFieldName('name');
+    if (name) {
+      if (typeNode && isListType(typeNode)) vars.add(name.text);
+      else shadowed.add(name.text);
+    }
+  }
+  for (let i = 0; i < node.childCount; i++) {
+    const c = node.child(i);
+    if (!c) continue;
+    if (METHOD_TYPES.has(c.type) || TYPE_TYPES.has(c.type) || BODY_TYPES.has(c.type)) continue;
+    if (c.type === 'lambda_expression') continue;
+    collectMethodVars(c, vars, shadowed);
+  }
 }
 
 /**
@@ -97,16 +134,16 @@ function getContainsReceiver(node: Node): string | null {
   const obj = node.childForFieldName('object');
   if (!obj) return null;
 
-  // Only simple identifiers: `found.contains(x)` or `this.field.contains(x)` → not supported
-  // For `this.field` we skip (conservative — false negative preferred)
+  // Only simple identifiers: `found.contains(x)`. `this.field.contains(x)` is
+  // skipped (conservative — false negative preferred, D3).
   if (obj.type === 'identifier') return obj.text;
-
-  // `this.identifier` — look through field_access
-  // Skip for now (D3 — unknown receiver not flagged)
   return null;
 }
 
 function walkLoopBody(node: Node, listVars: Set<string>, findings: Finding[]): void {
+  // A nested type has its own fields/methods; never leak the outer scope in.
+  if (TYPE_TYPES.has(node.type) || BODY_TYPES.has(node.type)) return;
+
   const receiver = getContainsReceiver(node);
   if (receiver !== null) {
     if (listVars.has(receiver)) {
@@ -144,18 +181,51 @@ function walkTree(node: Node, listVars: Set<string>, findings: Finding[]): void 
   }
 }
 
+/** Check one method/initializer with the class fields plus its own locals. */
+function checkScope(scopeNode: Node, fieldVars: Set<string>, findings: Finding[]): void {
+  const vars = new Set<string>(fieldVars);
+  const shadowed = new Set<string>();
+  collectMethodVars(scopeNode, vars, shadowed);
+  for (const name of shadowed) vars.delete(name);
+  if (vars.size === 0) return;
+  walkTree(scopeNode, vars, findings);
+}
+
+/** Top-level: find type bodies, collect their fields, then check each scope. */
+function walkRoot(node: Node, findings: Finding[]): void {
+  if (BODY_TYPES.has(node.type)) {
+    const fieldVars = new Set<string>();
+    collectFieldVars(node, fieldVars);
+
+    for (let i = 0; i < node.childCount; i++) {
+      const c = node.child(i);
+      if (c && METHOD_TYPES.has(c.type)) checkScope(c, fieldVars, findings);
+      if (c && (c.type === 'block' || c.type === 'static_initializer')) {
+        checkScope(c, fieldVars, findings);
+      }
+    }
+
+    // Recurse so nested member types and local/anonymous classes are checked
+    // with their own fields instead of being skipped.
+    for (let i = 0; i < node.childCount; i++) {
+      const c = node.child(i);
+      if (c) walkRoot(c, findings);
+    }
+    return;
+  }
+  for (let i = 0; i < node.childCount; i++) {
+    const c = node.child(i);
+    if (c) walkRoot(c, findings);
+  }
+}
+
 export const p02ContainsInLoop: Rule = {
   id: 'RS-P02',
   title: 'No contains() on a list inside a loop',
   category: 'performance',
   check(tree, _source, _options) {
-    const listVars = new Set<string>();
-    collectListVars(tree.rootNode, listVars);
     const findings: Finding[] = [];
-    // Only proceed if we found at least one List-typed variable
-    if (listVars.size > 0) {
-      walkTree(tree.rootNode, listVars, findings);
-    }
+    walkRoot(tree.rootNode, findings);
     return findings;
   },
 };

@@ -11,15 +11,23 @@ const DECISION_TYPES = new Set([
   'while_statement',
   'do_statement',
   'catch_clause',
-  'switch_label',       // each case label
   '&&',
   '||',
   '?',                  // ternary
 ]);
 
 function countDecisions(node: Node): number {
+  // A nested type (member, local or anonymous class) is measured on its own;
+  // its branches must not inflate the enclosing method.
+  if (node.type === 'class_body') return 0;
+
   let count = 0;
-  if (DECISION_TYPES.has(node.type)) count++;
+  if (node.type === 'switch_label') {
+    // `default:` is not a branch; only `case ...:` labels are.
+    if (/^\s*case\b/.test(node.text)) count++;
+  } else if (DECISION_TYPES.has(node.type)) {
+    count++;
+  }
   for (let i = 0; i < node.childCount; i++) {
     const c = node.child(i);
     if (c) count += countDecisions(c);

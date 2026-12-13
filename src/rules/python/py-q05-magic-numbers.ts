@@ -1,21 +1,23 @@
 import type { Node } from 'web-tree-sitter';
 import type { PythonFinding, PythonRule } from './rule-python';
 
-const ALLOWED = new Set(['0', '1', '-1', '2']);
+// Matches the Java rule and the documented definition of a magic number.
+const ALLOWED = new Set(['0', '1', '-1']);
 
 function normalise(raw: string): string {
   return raw.replace(/[_]/g, '').replace(/\.0+$/, '');
 }
 
 function isInsideConstant(node: Node): boolean {
-  // In Python a constant is an ALL_CAPS assignment at module level
+  // In Python a constant is an ALL_CAPS assignment, at module or class level.
   let cur: Node | null = node.parent;
   while (cur) {
     if (cur.type === 'assignment') {
       const left = cur.childForFieldName('left');
       if (left && /^[A-Z_][A-Z0-9_]*$/.test(left.text)) return true;
     }
-    if (cur.type === 'function_definition' || cur.type === 'class_definition') break;
+    // A function-local value is not a constant; class-level constants are.
+    if (cur.type === 'function_definition' || cur.type === 'lambda') break;
     cur = cur.parent;
   }
   return false;

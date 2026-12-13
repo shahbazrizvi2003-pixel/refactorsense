@@ -53,6 +53,24 @@ describe('RS-Q05 magic numbers', () => {
     expect(findings).toEqual([]);
   });
 
+  it('does not flag interface constants (implicitly static final)', async () => {
+    const source = 'interface I { int X = 500; double RATE = 0.15; }';
+    const tree = await parseJava(source);
+    expect(q05MagicNumbers.check(tree, source, {})).toEqual([]);
+  });
+
+  it('does not flag a final instance field used as a constant', async () => {
+    const source = 'class T { private final int x = 500; }';
+    const tree = await parseJava(source);
+    expect(q05MagicNumbers.check(tree, source, {})).toEqual([]);
+  });
+
+  it('still flags a non-final field initialiser', async () => {
+    const source = 'class T { private int x = 500; }';
+    const tree = await parseJava(source);
+    expect(q05MagicNumbers.check(tree, source, {}).length).toBe(1);
+  });
+
   it('1.10 does not flag case labels (D5 — false negative preferred)', async () => {
     const source = `class T {
   void m() {

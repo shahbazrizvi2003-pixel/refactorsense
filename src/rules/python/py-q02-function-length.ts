@@ -5,7 +5,9 @@ function walk(node: Node, max: number, findings: PythonFinding[]): void {
   if (node.type === 'function_definition') {
     const body = node.childForFieldName('body');
     if (body) {
-      const lines = body.endPosition.row - body.startPosition.row - 1;
+      // The Python body block starts at the first statement (unlike Java,
+      // where it starts at `{`), so both ends are inclusive.
+      const lines = body.endPosition.row - body.startPosition.row + 1;
       if (lines > max) {
         const name = node.childForFieldName('name');
         findings.push({

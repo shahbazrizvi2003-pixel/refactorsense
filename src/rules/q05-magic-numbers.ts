@@ -17,28 +17,36 @@ function normalise(raw: string): string {
   return s;
 }
 
-/** Returns true if this numeric literal node is inside a static final field declaration. */
+/** Type bodies whose fields are implicitly `public static final`. */
+const IMPLICIT_CONSTANT_BODIES = new Set(['interface_body', 'annotation_type_body']);
+
+/** Returns true if this literal is part of a named constant declaration. */
 function isInsideConstant(node: Node): boolean {
   let cur: Node | null = node.parent;
   while (cur) {
+    // Enum constant arguments (`RED(500)`) are named values.
+    if (cur.type === 'enum_constant') return true;
+
+    // Interface/annotation fields are `constant_declaration` nodes and are
+    // implicitly public static final.
+    if (cur.type === 'constant_declaration') return true;
+
     if (cur.type === 'field_declaration') {
-      // Check for both `static` and `final` modifiers
-      let hasStatic = false;
       let hasFinal = false;
       for (let i = 0; i < cur.childCount; i++) {
         const c = cur.child(i);
-        if (!c) continue;
-        if (c.type === 'modifiers') {
-          for (let j = 0; j < c.childCount; j++) {
-            const m = c.child(j);
-            if (m?.type === 'static') hasStatic = true;
-            if (m?.type === 'final') hasFinal = true;
-          }
+        if (!c || c.type !== 'modifiers') continue;
+        for (let j = 0; j < c.childCount; j++) {
+          if (c.child(j)?.type === 'final') hasFinal = true;
         }
       }
-      return hasStatic && hasFinal;
+      // Interface/annotation fields have no explicit modifiers but are final.
+      const parent = cur.parent;
+      if (parent && IMPLICIT_CONSTANT_BODIES.has(parent.type)) return true;
+      // Any final field is a named constant, static or instance.
+      return hasFinal;
     }
-    // Stop searching above method/class level
+    // Stop searching above method/constructor level
     if (
       cur.type === 'method_declaration' ||
       cur.type === 'constructor_declaration'

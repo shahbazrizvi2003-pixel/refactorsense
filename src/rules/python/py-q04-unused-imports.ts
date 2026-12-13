@@ -1,35 +1,70 @@
 import type { Node } from 'web-tree-sitter';
 import type { PythonFinding, PythonRule } from './rule-python';
 
-function collectImports(node: Node): Array<{ name: string; line: number }> {
-  const imports: Array<{ name: string; line: number }> = [];
+/**
+ * Collects the names a statement binds.
+ *
+ * Handles:
+ *   import os, sys
+ *   import numpy as np              → binds `np`
+ *   from os import path, getcwd
+ *   from os import path as p        → binds `p`
+ *   from os.path import *           → skipped (unknown set of names)
+ */
+function lastPart(text: string): string {
+  const parts = text.split('.');
+  return parts[parts.length - 1] ?? '';
+}
+
+function pushName(
+  imports: Array<{ name: string; line: number }>,
+  name: string,
+  line: number
+): void {
+  if (!name || name === '*') return;
+  imports.push({ name, line });
+}
+
+function collectImports(node: Node, imports: Array<{ name: string; line: number }>): void {
   if (node.type === 'import_statement') {
-    // import os, sys
+    const line = node.startPosition.row + 1;
     for (let i = 0; i < node.childCount; i++) {
       const c = node.child(i);
-      if (c?.type === 'dotted_name' || c?.type === 'identifier') {
-        const parts = c.text.split('.');
-        imports.push({ name: parts[parts.length - 1], line: node.startPosition.row + 1 });
+      if (!c) continue;
+      if (c.type === 'dotted_name' || c.type === 'identifier') {
+        pushName(imports, lastPart(c.text), line);
+      } else if (c.type === 'aliased_import') {
+        const alias = c.childForFieldName('alias');
+        const original = c.childForFieldName('name');
+        pushName(imports, alias?.text ?? lastPart(original?.text ?? ''), line);
       }
     }
   } else if (node.type === 'import_from_statement') {
-    // from os import path, getcwd
+    const line = node.startPosition.row + 1;
+    let afterImport = false;
     for (let i = 0; i < node.childCount; i++) {
       const c = node.child(i);
-      if (c?.type === 'dotted_name' || c?.type === 'identifier') {
-        // skip the module name (before 'import' keyword)
-        const prevSibling = node.child(i - 1);
-        if (prevSibling?.type === 'import') {
-          imports.push({ name: c.text, line: node.startPosition.row + 1 });
-        }
+      if (!c) continue;
+      if (c.type === 'import') {
+        afterImport = true;
+        continue;
       }
+      if (!afterImport) continue; // module name before `import`
+      if (c.type === 'dotted_name' || c.type === 'identifier') {
+        pushName(imports, c.text, line);
+      } else if (c.type === 'aliased_import') {
+        const alias = c.childForFieldName('alias');
+        const original = c.childForFieldName('name');
+        pushName(imports, alias?.text ?? lastPart(original?.text ?? ''), line);
+      }
+      // wildcard_import / `*` is skipped (unknown names)
     }
   }
+
   for (let i = 0; i < node.childCount; i++) {
     const c = node.child(i);
-    if (c) imports.push(...collectImports(c));
+    if (c) collectImports(c, imports);
   }
-  return imports;
 }
 
 function collectUsedNames(node: Node, importLines: Set<number>, used: Set<string>): void {
@@ -49,7 +84,8 @@ export const pyQ04UnusedImports: PythonRule = {
   title: 'No unused imports',
   category: 'quality',
   check(tree, _source, _options) {
-    const imports = collectImports(tree.rootNode);
+    const imports: Array<{ name: string; line: number }> = [];
+    collectImports(tree.rootNode, imports);
     if (!imports.length) return [];
     const importLines = new Set(imports.map(i => i.line));
     const used = new Set<string>();
