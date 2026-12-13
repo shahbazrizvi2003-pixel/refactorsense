@@ -7,3 +7,6 @@ __pycache__/
 *.pyc
 *.class
 npm-install.log
+grades_clean.txt
+test-output.txt
+refactorsense-all-files/

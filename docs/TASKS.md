@@ -87,14 +87,41 @@
 
 ## Phase 5: Documentation
 - [x] 5.1 PRD.md — 18 rules, Java+Python, correct acceptance criteria
-- [x] 5.2 ARCHITECTURE.md — analyze.ts, 154 tests, Python support
+- [x] 5.2 ARCHITECTURE.md — analyze.ts, test counts, Python support
 - [x] 5.3 TASKS.md — this file
 - [x] 5.4 DEMO_SCRIPT.md — Python scenes, correct vsix version, 18 rules
 - [x] 5.5 DECISIONS.md — all design decisions recorded
 - [x] 5.6 KNOWN_LIMITATIONS.md — single-file, no type resolution, except Exception: pass
 
+## Phase 6: Post-audit fixes
+- [x] 6.1 Run target comes from visible editors — a closed tab is never analysed or executed
+- [x] 6.2 Save is analysis-only — the program runs only on an explicit Run
+- [x] 6.3 Cancelling Open & Run returns the panel to idle (no stuck "Opening file…")
+- [x] 6.4 `good.py` is truly 8/8; Python class constants are recognised by PY-Q05
+- [x] 6.5 PY-Q02 line count fixed (off-by-two) and `maxFunctionLines` setting wired up
+- [x] 6.6 RS-P02 scoped per method — Set/List with the same name no longer collide
+- [x] 6.7 RS-P01 and RS-P02 check nested and local classes
+- [x] 6.8 PY-Q04 handles multi-name and aliased imports
+- [x] 6.9 PY-Q07 ignores `with`, counts `match` arms, measures nested functions separately
+- [x] 6.10 RS-Q07 does not count `default:` or anonymous-class branches in the outer method
+- [x] 6.11 RS-Q05 ignores interface and final-field constants
+- [x] 6.12 Click-to-jump opens the last analysed file, not whatever is active
+- [x] 6.13 Runner reuses one terminal; `retainContextWhenHidden` moved to the provider option
+- [x] 6.14 `.vscodeignore` excludes stray workspace files
+- [x] 6.15 Extension-layer tests: save never runs, Run does, closed file is not run, cancel resets panel
+- [x] 6.16 Exact pass-count assertions in demo/analyze tests
+
+## Phase 7: Demo-reliability fixes
+- [x] 7.1 Run saves a dirty file first (with a Save & Run prompt) so the gate and the program see the same code
+- [x] 7.2 Runner starts in the file's own directory — relative paths no longer write to the workspace root
+- [x] 7.3 A background save refreshes its own diagnostics without replacing the panel's current file
+- [x] 7.4 A second Run while analysis is busy shows a message instead of looking frozen
+- [x] 7.5 RS-Q01 treats `else if` as the same nesting level and resets depth inside methods/lambdas
+- [x] 7.6 `.gitignore` covers generated demo/test artefacts (`grades_clean.txt`, `test-output.txt`, `refactorsense-all-files/`)
+- [x] 7.7 Baseline snapshot regenerated: every sample count is intentional, no stale "known bug" assertions
+
 ## Final state
-- **154 tests passing** across 39 test files
+- **202 tests passing** across 44 test files
 - **18 rules**: 10 Java (RS-P01..RS-Q07) + 8 Python (PY-P01..PY-Q07)
-- **Version**: 1.0.1
-- **VSIX**: refactorsense-1.0.1.vsix
+- **Version**: 1.0.3
+- **VSIX**: refactorsense-1.0.3.vsix

@@ -12,7 +12,7 @@ starting any task.
 - TypeScript (strict), VS Code extension API, Node
 - Parsers: web-tree-sitter with the Java WASM grammar and the Python WASM grammar
 - Bundler: esbuild (with import.meta.url banner fix for CJS bundles)
-- Tests: Vitest — 87 tests across 31 test files
+- Tests: Vitest — 202 tests across 44 test files
 - Package: vsce (`.vsix`)
 - User code runs with `java File.java` (JDK 11+) or `python file.py` (Python 3)
 

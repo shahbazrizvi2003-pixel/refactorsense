@@ -2,7 +2,7 @@
   "name": "refactorsense",
   "displayName": "RefactorSense",
   "description": "Static analysis for Java and Python — 18 rules check your code before it runs. Blocks bad code, shows findings with clickable line numbers.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "icon": "icon.png",
   "publisher": "Shahbaz-Rizvi",
   "author": {
@@ -33,7 +33,10 @@
     "Other"
   ],
   "main": "./dist/extension.js",
-  "activationEvents": [],
+  "activationEvents": [
+    "onLanguage:java",
+    "onLanguage:python"
+  ],
   "contributes": {
     "viewsContainers": {
       "activitybar": [
@@ -50,8 +53,7 @@
           "type": "webview",
           "id": "refactorsense.panel",
           "name": "RefactorSense Results",
-          "when": "true",
-          "retainContextWhenHidden": true
+          "when": "true"
         }
       ]
     },
@@ -68,6 +70,10 @@
       {
         "command": "refactorsense.openAndRun",
         "title": "RefactorSense: Open File and Run"
+      },
+      {
+        "command": "refactorsense.analyse",
+        "title": "RefactorSense: Analyse Current File"
       }
     ],
     "menus": {
@@ -111,6 +117,11 @@
           "type": "number",
           "default": 30,
           "description": "RS-Q02: maximum allowed method body lines."
+        },
+        "refactorsense.maxFunctionLines": {
+          "type": "number",
+          "default": 30,
+          "description": "PY-Q02: maximum allowed function body lines."
         },
         "refactorsense.maxParameters": {
           "type": "number",

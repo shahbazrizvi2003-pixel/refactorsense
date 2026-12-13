@@ -45,6 +45,7 @@ enabled rules → evaluate the gate → show results in the panel → run or blo
 5. Passed count is compared with `minPassCount` (default **2**, configurable in settings).
 6. If `passedCount >= minPassCount`, the file runs in the integrated terminal.
 7. Otherwise execution is blocked: "Blocked: X of N passed, minimum is Y".
+8. Saving a file refreshes the analysis only — the program runs only on an explicit Run command.
 
 ## 6. The 18 Rules
 
@@ -99,6 +100,8 @@ enabled rules → evaluate the gate → show results in the panel → run or blo
 **Both languages:**
 - `minPassCount` changed → next Run uses new value without reload.
 - Rule disabled in settings → skipped, not counted in total.
+- Saving a file updates the panel but never executes the program.
+- Closing the analysed file and pressing Run analyses no file; the panel returns to idle.
 - All rules have tests that fail before and pass after implementation.
 
 ## 9. Demo Plan (Kiro)

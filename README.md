@@ -11,7 +11,7 @@ is blocked and the results panel shows exactly what to fix, with clickable line 
 - ⛔ **Execution gate**: blocks bad code from running automatically
 - 🖥️ **Side panel**: green Allowed or red Blocked header, a Failed list and a Passed list
 - 🖱️ **Click to jump**: click any failure to go to that line
-- 💾 **Scan on save**: results update when you save a `.java` or `.py` file
+- 💾 **Scan on save**: results update when you save a `.java` or `.py` file — analysis only, the program never runs on save
 - 📍 **Problem markers**: findings are underlined in the editor
 - ⚙️ **Configurable**: change thresholds and disable rules in settings
 - 🐛 **Debug log**: rule-by-rule decisions in the Output channel
@@ -24,6 +24,10 @@ is blocked and the results panel shows exactly what to fix, with clickable line 
    editor toolbar, or use the keyboard shortcut.
 4. The panel shows which rules passed and which failed.
 5. If enough rules pass the gate, your program runs in the terminal.
+6. If the file has unsaved changes, RefactorSense asks before running: it
+   analyses the editor buffer but executes the saved file, so the two must match.
+   Your program runs from the file's own folder, so relative paths behave the
+   same as a normal run.
 
 ## What it does differently
 A normal run only asks whether your code is valid. RefactorSense also asks whether
@@ -72,6 +76,10 @@ The default minimum is 2. Sample files are in the `samples/` folder:
 |---|---|
 | RefactorSense: Run | Analyse and run the current file |
 | RefactorSense: Open File and Run | Pick a file, analyse and run it |
+| RefactorSense: Analyse Current File | Re-check the current file without running it |
+
+Saving a file also refreshes the analysis, but never starts the program. Only the
+Run commands execute your code.
 
 ## Settings
 | Setting | Default | Description |
@@ -79,11 +87,12 @@ The default minimum is 2. Sample files are in the `samples/` folder:
 | `refactorsense.minPassCount` | 2 | Minimum rules that must pass to allow execution |
 | `refactorsense.disabledRules` | [] | Rule IDs to skip in either language, e.g. `["RS-P01", "PY-Q03"]` |
 | `refactorsense.maxNestingDepth` | 3 | Threshold for RS-Q01 / PY-Q01 |
-| `refactorsense.maxMethodLines` | 30 | Threshold for RS-Q02 / PY-Q02 |
+| `refactorsense.maxMethodLines` | 30 | Threshold for RS-Q02 (Java method length) |
+| `refactorsense.maxFunctionLines` | 30 | Threshold for PY-Q02 (Python function length) |
 | `refactorsense.maxParameters` | 4 | Threshold for RS-Q06 / PY-Q06 |
 | `refactorsense.maxComplexity` | 10 | Threshold for RS-Q07 / PY-Q07 |
 
-All settings apply on the next Run. No window reload is needed.
+All settings apply on the next Run or save. No window reload is needed.
 
 ## Known Limitations
 - Rules are pattern checks on the syntax tree, with no full type analysis, so

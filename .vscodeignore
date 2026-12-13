@@ -11,3 +11,7 @@ docs/**
 npm-install.log
 CLAUDE.md
 *.vsix
+refactorsense-all-files/**
+test-output.txt
+grades_clean.txt
+*.log

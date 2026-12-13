@@ -5,7 +5,7 @@ Developer: Shahbaz Rizvi
 
 ## Setup (before the demo starts)
 
-- Kiro is open with `refactorsense-1.0.1.vsix` installed
+- Kiro is open with `refactorsense-1.0.3.vsix` installed
 - Folder open: `samples/` inside the REFACTORSENSE project
 - RefactorSense panel visible (magnifying glass icon in left Activity Bar)
 - Output panel open at the bottom, RefactorSense selected in dropdown

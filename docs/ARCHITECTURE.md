@@ -38,7 +38,7 @@ Developer clicks "RefactorSense: Run"
   - `tree-sitter-java.wasm` for Java
   - `tree-sitter-python.wasm` for Python
 - Bundler: esbuild with `import.meta.url` CJS banner fix.
-- Tests: Vitest — **154 tests across 39 test files**.
+- Tests: Vitest — **202 tests across 44 test files**.
 - Packaging: `vsce package` → `.vsix`.
 - Runtime for user code: JDK 11+ or Python 3.
 
@@ -194,7 +194,9 @@ Wildcard imports (`import java.util.*`) are skipped — receiver type cannot be 
 without compilation (task 1.4).
 
 ### RS-Q05 / PY-Q05
-Case labels are not flagged (D5). Static final constants are not flagged.
+Case labels are not flagged (D5). Java `final` fields, `static final` constants and
+interface/annotation constants are not flagged. Python ALL_CAPS assignments at module
+or class level are not flagged.
 Allowed literals: 0, 1, -1 (and their suffix variants 0L, 1L, 0.0 etc.).
 
 ## 7. Settings (Customization interface)
@@ -204,7 +206,8 @@ Allowed literals: 0, 1, -1 (and their suffix variants 0L, 1L, 0.0 etc.).
 | `refactorsense.minPassCount` | 2 | Both languages |
 | `refactorsense.disabledRules` | [] | Both languages |
 | `refactorsense.maxNestingDepth` | 3 | RS-Q01 / PY-Q01 |
-| `refactorsense.maxMethodLines` | 30 | RS-Q02 / PY-Q02 |
+| `refactorsense.maxMethodLines` | 30 | RS-Q02 (Java method body) |
+| `refactorsense.maxFunctionLines` | 30 | PY-Q02 (Python function body) |
 | `refactorsense.maxParameters` | 4 | RS-Q06 / PY-Q06 |
 | `refactorsense.maxComplexity` | 10 | RS-Q07 / PY-Q07 |
 
@@ -215,6 +218,13 @@ Allowed literals: 0, 1, -1 (and their suffix variants 0L, 1L, 0.0 etc.).
 - Rule throws: marked Failed with error message, other rules still run.
 - Missing JDK or Python: terminal shows the error.
 - Unsupported file type: panel shows "Not supported — open a .java or .py file".
+- No visible Java/Python editor: Run shows "No active file" and does not analyse or
+  execute a closed tab. The run target comes from `visibleTextEditors`, never a
+  remembered editor object.
+- Cancelled Open & Run dialog: the panel returns to the idle state instead of
+  staying on "Opening file…".
+- Save: analyses and refreshes the panel/diagnostics only; it never launches the
+  program. Execution happens only through an explicit Run command.
 
 ## 9. References
 
