@@ -31,4 +31,59 @@ describe('RS-Q01 nesting depth', () => {
     expect(findings[0].ruleId).toBe('RS-Q01');
     expect(findings[0].line).toBe(4);
   });
+
+  it('treats an else-if chain as the same nesting level', async () => {
+    const source = `
+      class T {
+        void m(int a) {
+          if (a == 1) { a++; }
+          else if (a == 2) { a++; }
+          else if (a == 3) { a++; }
+          else if (a == 4) { a++; }
+          else { a++; }
+        }
+      }`;
+    const tree = await parseJava(source);
+    const findings = q01NestingDepth.check(tree, source, { maxNestingDepth: 1 });
+    expect(findings).toEqual([]);
+  });
+
+  it('counts a nested if inside an else-if branch normally', async () => {
+    const source = `
+      class T {
+        void m(int a) {
+          if (a == 1) {
+            for (int i = 0; i < 2; i++) {
+              if (a == 2) { a++; }
+              else if (a == 3) { a++; }
+            }
+          }
+        }
+      }`;
+    const tree = await parseJava(source);
+    const findings = q01NestingDepth.check(tree, source, { maxNestingDepth: 2 });
+    // if(1) -> for(2) -> if(3) is over the limit; the else-if is also depth 3.
+    expect(findings.length).toBe(2);
+    for (const f of findings) expect(f.ruleId).toBe('RS-Q01');
+  });
+
+  it('resets depth inside a method declared in an anonymous class', async () => {
+    const source = `
+      class T {
+        void m() {
+          for (int i = 0; i < 2; i++) {
+            Runnable r = new Runnable() {
+              public void run() {
+                if (true) { System.out.println(1); }
+              }
+            };
+            r.run();
+          }
+        }
+      }`;
+    const tree = await parseJava(source);
+    const findings = q01NestingDepth.check(tree, source, { maxNestingDepth: 2 });
+    // Relative to run(), the if is depth 1, not 3.
+    expect(findings).toEqual([]);
+  });
 });

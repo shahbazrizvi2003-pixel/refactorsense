@@ -15,9 +15,30 @@ const NESTING_TYPES = new Set([
   'synchronized_statement',
 ]);
 
+/**
+ * Method bodies (and lambda bodies) start their own nesting scope. Code
+ * declared outside the body — an anonymous class inside a loop, for
+ * example — must not inflate the depth of statements inside the body.
+ */
+const SCOPE_RESET_TYPES = new Set([
+  'method_declaration',
+  'constructor_declaration',
+  'lambda_expression',
+]);
+
+/** True when `child` is the `else if` continuation of `node`. */
+function isElseIfContinuation(node: Node, child: Node): boolean {
+  return (
+    node.type === 'if_statement' &&
+    child.type === 'if_statement' &&
+    node.childForFieldName('alternative')?.id === child.id
+  );
+}
+
 function walk(node: Node, depth: number, max: number, findings: Finding[]): void {
+  const baseDepth = SCOPE_RESET_TYPES.has(node.type) ? 0 : depth;
   const isNesting = NESTING_TYPES.has(node.type);
-  const nextDepth = isNesting ? depth + 1 : depth;
+  const nextDepth = isNesting ? baseDepth + 1 : baseDepth;
 
   if (isNesting && nextDepth > max) {
     findings.push({
@@ -31,7 +52,10 @@ function walk(node: Node, depth: number, max: number, findings: Finding[]): void
 
   for (let i = 0; i < node.childCount; i++) {
     const c = node.child(i);
-    if (c) walk(c, nextDepth, max, findings);
+    if (!c) continue;
+    // An `else if` is a nested if_statement in the AST, but it continues the
+    // same chain and must not count as one level deeper.
+    walk(c, isElseIfContinuation(node, c) ? baseDepth : nextDepth, max, findings);
   }
 }
 
