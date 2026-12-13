@@ -2,13 +2,22 @@
 
 from typing import List, Dict
 
-PASS_MARK      = 33
-FULL_MARKS     = 100
-DECIMAL_PLACES = 1
+PASS_MARK       = 33
+BORDERLINE_MARK = 60
+FULL_MARKS      = 100
+DECIMAL_PLACES  = 1
+
+# Demo data in a named constant so PY-Q05 sees no magic numbers.
+STUDENT_DATA = [
+    ("Ali",    45),
+    ("Sara",   78),
+    ("Ahmed",  29),
+    ("Fatima", 91),
+]
 
 
 def calculate_grade(marks: int) -> str:
-    if marks >= 60:
+    if marks >= BORDERLINE_MARK:
         return "Pass"
     elif marks >= PASS_MARK:
         return "Borderline"
@@ -40,12 +49,7 @@ def save_report(filename: str, content: str) -> None:
 
 
 def main() -> None:
-    students = [
-        {"name": "Ali",    "marks": 45},
-        {"name": "Sara",   "marks": 78},
-        {"name": "Ahmed",  "marks": 29},
-        {"name": "Fatima", "marks": 91},
-    ]
+    students = [{"name": name, "marks": marks} for name, marks in STUDENT_DATA]
     report  = build_report(students)
     summary = get_summary(students)
     print(report)

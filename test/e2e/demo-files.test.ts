@@ -36,23 +36,18 @@ describe('demo fixture files', () => {
     expect(gate.passedCount).toBe(10);
   });
 
-  it('bad.java passes at most 1 rule (gate blocks)', async () => {
+  it('bad.java passes 0 rules (gate blocks)', async () => {
     const results = await runAllRules('java-all-rules-fail.java');
     const passed = results.filter(r => r.passed);
-    if (passed.length > 1) {
-      console.log('Passed rules:', passed.map(r => r.ruleId));
-    }
-    expect(passed.length).toBeLessThanOrEqual(1);
+    expect(passed.map(r => r.ruleId)).toEqual([]);
     const gate = runGate(results, 2);
     expect(gate.allowed).toBe(false);
   });
 
-  it('medium.java passes between 2 and 8 rules (gate allows)', async () => {
+  it('medium.java passes exactly 6 rules (gate allows)', async () => {
     const results = await runAllRules('java-some-rules-fail.java');
     const passed = results.filter(r => r.passed);
-    console.log('medium.java passed:', passed.map(r => r.ruleId).join(', '));
-    expect(passed.length).toBeGreaterThanOrEqual(2);
-    expect(passed.length).toBeLessThanOrEqual(8);
+    expect(passed.length).toBe(6);
     const gate = runGate(results, 2);
     expect(gate.allowed).toBe(true);
   });

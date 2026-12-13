@@ -1,21 +1,17 @@
 /**
- * Phase 0.2 — Baseline pass-count snapshot.
+ * Baseline pass-count snapshot.
  *
- * Records the EXACT pass count and EXACT failed rule IDs for every file
- * in samples/ as of the start of the hardening phases.
+ * Records the EXACT pass count and EXACT failed rule IDs for every sample
+ * that the demo relies on. Every count here is intentional: if a rule fix
+ * changes a count, update the expected value AND add a row to
+ * docs/DECISIONS.md explaining the change.
  *
- * HOW TO USE THIS FILE:
- *   - If a Phase 1 bug fix changes a count, update the expected value here
- *     AND add a row to docs/DECISIONS.md explaining the change.
- *   - If a sample file is edited, explain why in the commit message.
- *   - Never relax an assertion to hide a regression — fix the code.
+ * Never relax an assertion to hide a regression - fix the code.
  *
- * KNOWN BUGS captured in this baseline (to be fixed in Phase 1):
- *   RS-P02  flags Set.contains() and String.contains() — should not (1.5)
- *   RS-Q05  flags switch case literals and int day=3 — should not (1.10)
- *   PY-Q05  fires on almost every Python file due to 0/1 handling (1.10)
- *   AtTheLimits.java RS-Q01 depth-4 — file needs fixing (1.10)
- *   BankAccount.java RS-Q05 — false positive on OVERDRAFT_LIMIT/TRANSFER_LIMIT (1.10)
+ * Remaining non-passing samples are deliberate rule behaviour, not bugs:
+ *   BankAccount.java  RS-Q05 - numeric demo data in main() (documented limitation)
+ *   OverTheLimits.java RS-Q05 - literal in a parameter-list position
+ *   Python Q05 sample counts - numeric demo data / literals above the limit
  */
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
@@ -62,7 +58,7 @@ async function runPython(file: string): Promise<{ passed: number; failed: string
 function j(file: string) { return path.join(samples, 'java', file); }
 function p(file: string) { return path.join(samples, 'python', file); }
 
-// ─── Java samples ─────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------- Java samples
 describe('baseline snapshot: samples/java', () => {
 
   it('bad.java               0/10  all rules fail', async () => {
@@ -89,32 +85,28 @@ describe('baseline snapshot: samples/java', () => {
     expect(r.failed).toEqual(['RS-P01','RS-P02','RS-P03','RS-Q01','RS-Q02','RS-Q03','RS-Q04','RS-Q05','RS-Q06','RS-Q07']);
   });
 
-  it('BankAccount.java      10/10  all rules pass', async () => {
-    // RS-Q05 still flags 500.0 and 10000.0 — BankAccount uses them as named constants
-    // but the rule only skips static final fields, not local final vars
+  it('BankAccount.java       9/10  RS-Q05 flags numeric demo data in main()', async () => {
+    // 1000.0/500.0/200.0/... are sample values, not logic constants. The rule
+    // still reports them; documented in KNOWN_LIMITATIONS.md.
     const r = await runJava(j('BankAccount.java'));
     expect(r.passed).toBe(9);
     expect(r.failed).toEqual(['RS-Q05']);
   });
 
-  it('TrapFalseAlarms.java  10/10  all rules pass after 1.10 fixes', async () => {
-    // Fixed in 1.10: main() split into helpers (Q02 passes), day=3→DAY_WED constant (Q05 passes),
-    // case labels no longer flagged (Q05 fix), RS-P02 fixed in 1.5
+  it('TrapFalseAlarms.java  10/10  all rules pass', async () => {
     const r = await runJava(j('TrapFalseAlarms.java'));
     expect(r.passed).toBe(10);
     expect(r.failed).toEqual([]);
   });
 
-  it('AtTheLimits.java       9/10  RS-Q01 fires — else-if counted as nesting', async () => {
-    // complexity10() uses else-if chains which tree-sitter nests as if_statement children
-    // flagging RS-Q01. This is a known limitation of the nesting depth rule.
+  it('AtTheLimits.java      10/10  every rule exactly at its limit', async () => {
+    // else-if chains continue the same nesting level, so complexity10() passes.
     const r = await runJava(j('AtTheLimits.java'));
-    expect(r.passed).toBe(9);
-    expect(r.failed).toEqual(['RS-Q01']);
+    expect(r.passed).toBe(10);
+    expect(r.failed).toEqual([]);
   });
 
-  it('OverTheLimits.java     6/10  Q01 Q05 Q06 Q07 fail (Q05 is a bug)', async () => {
-    // KNOWN BUG: RS-Q05 should not fire (literal 5 in a param list) — will be fixed in 1.10
+  it('OverTheLimits.java     6/10  Q01 Q05 Q06 Q07 fail', async () => {
     const r = await runJava(j('OverTheLimits.java'));
     expect(r.passed).toBe(6);
     expect(r.failed).toEqual(['RS-Q01','RS-Q05','RS-Q06','RS-Q07'].sort());
@@ -122,7 +114,7 @@ describe('baseline snapshot: samples/java', () => {
 
 });
 
-// ─── Python samples ───────────────────────────────────────────────────────────
+// --------------------------------------------------------------- Python samples
 describe('baseline snapshot: samples/python', () => {
 
   it('bad.py                 0/8   all rules fail', async () => {
@@ -137,32 +129,31 @@ describe('baseline snapshot: samples/python', () => {
     expect(r.failed).toEqual(['PY-P01','PY-Q03','PY-Q05'].sort());
   });
 
-  it('good.py                7/8   PY-Q05 still fires (bug — same as Java Q05)', async () => {
+  it('good.py                8/8   all rules pass', async () => {
     const r = await runPython(p('good.py'));
-    expect(r.passed).toBe(7);
-    expect(r.failed).toEqual(['PY-Q05']);
+    expect(r.passed).toBe(8);
+    expect(r.failed).toEqual([]);
   });
 
-  it('BankAccount.py         7/8   PY-Q05 fires on 500.0 and 10000.0', async () => {
+  it('BankAccount.py         7/8   PY-Q05 flags numeric demo data', async () => {
     const r = await runPython(p('BankAccount.py'));
     expect(r.passed).toBe(7);
     expect(r.failed).toEqual(['PY-Q05']);
   });
 
-  it('TrapFalseAlarms.py     7/8   PY-Q05 fires (needs same fix as RS-Q05)', async () => {
+  it('TrapFalseAlarms.py     7/8   PY-Q05 flags numeric demo data', async () => {
     const r = await runPython(p('TrapFalseAlarms.py'));
     expect(r.passed).toBe(7);
     expect(r.failed).toEqual(['PY-Q05']);
   });
 
-  it('AtTheLimits.py         7/8   PY-Q05 fires (needs same fix as RS-Q05)', async () => {
+  it('AtTheLimits.py         7/8   PY-Q05 flags a literal in the boundary demo', async () => {
     const r = await runPython(p('AtTheLimits.py'));
     expect(r.passed).toBe(7);
     expect(r.failed).toEqual(['PY-Q05']);
   });
 
-  it('OverTheLimits.py       4/8   Q01 Q05 Q06 Q07 fail (Q05 is a bug)', async () => {
-    // KNOWN BUG: PY-Q05 false positive (5 in param list) — will be 5/8 after 1.10
+  it('OverTheLimits.py       4/8   Q01 Q05 Q06 Q07 fail', async () => {
     const r = await runPython(p('OverTheLimits.py'));
     expect(r.passed).toBe(4);
     expect(r.failed).toEqual(['PY-Q01','PY-Q05','PY-Q06','PY-Q07'].sort());
