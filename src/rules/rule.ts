@@ -25,6 +25,8 @@ export interface RuleResult {
 export interface RuleOptions {
   maxNestingDepth?: number;
   maxMethodLines?: number;
+  /** PY-Q02 uses its own key because Python has functions, not methods. */
+  maxFunctionLines?: number;
   maxParameters?: number;
   maxComplexity?: number;
 }

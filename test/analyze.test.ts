@@ -39,12 +39,24 @@ describe('analyze()', () => {
     expect(gate.allowed).toBe(false);
   });
 
-  it('good.py: 7/8 pass (PY-Q05 still fails), gate allows', async () => {
+  it('good.py: 8/8 pass, gate allows', async () => {
     const gate = await analyze(pythonSample('good.py'), 'python', defaultAnalyzeConfig);
-    expect(gate.passedCount).toBe(7);
+    expect(gate.passedCount).toBe(8);
     expect(gate.totalCount).toBe(8);
     expect(gate.allowed).toBe(true);
-    expect(gate.results.filter(r => !r.passed).map(r => r.ruleId)).toEqual(['PY-Q05']);
+    expect(gate.results.filter(r => !r.passed)).toEqual([]);
+  });
+
+  it('honours maxFunctionLines for PY-Q02', async () => {
+    const body = Array.from({ length: 12 }, (_, i) => `    x = ${i}`).join('\n');
+    const source = `def f():\n${body}\n`;
+    const gate = await analyze(source, 'python', {
+      ...defaultAnalyzeConfig,
+      ruleOptions: { ...defaultAnalyzeConfig.ruleOptions, maxFunctionLines: 10 },
+    });
+    const q02 = gate.results.find(r => r.ruleId === 'PY-Q02');
+    expect(q02?.passed).toBe(false);
+    expect(q02?.findings[0]?.message).toMatch(/12 lines/);
   });
 
   it('medium.py: 5/8 pass, gate allows', async () => {

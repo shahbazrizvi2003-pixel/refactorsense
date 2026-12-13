@@ -19,6 +19,7 @@ export function readConfig(): RefactorSenseConfig {
     ruleOptions: {
       maxNestingDepth: cfg.get<number>('maxNestingDepth', 3),
       maxMethodLines: cfg.get<number>('maxMethodLines', 30),
+      maxFunctionLines: cfg.get<number>('maxFunctionLines', 30),
       maxParameters: cfg.get<number>('maxParameters', 4),
       maxComplexity: cfg.get<number>('maxComplexity', 10),
     },

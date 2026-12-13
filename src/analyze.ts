@@ -22,6 +22,7 @@ export const defaultAnalyzeConfig: AnalyzeConfig = {
   ruleOptions: {
     maxNestingDepth: 3,
     maxMethodLines: 30,
+    maxFunctionLines: 30,
     maxParameters: 4,
     maxComplexity: 10,
   },
@@ -47,8 +48,7 @@ export async function analyze(
   }
 
   const rules = language === 'java' ? registry : pythonRegistry;
-  // Pass settings as-is. Python Q02 reads maxFunctionLines; the editor
-  // currently stores maxMethodLines only, so Python length stays at default 30.
+  // Python Q02 reads maxFunctionLines; Java Q02 reads maxMethodLines.
   const options: RuleOptions & PythonRuleOptions = { ...config.ruleOptions };
 
   const results: RuleResult[] = [];
