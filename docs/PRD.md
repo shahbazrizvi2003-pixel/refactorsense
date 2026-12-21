@@ -1,136 +1,208 @@
-# PRD: RefactorSense (Proof of Concept)
+# Product Requirements Document: RefactorSense v2.1.7
 
-Developer: Shahbaz Rizvi. Supervisor: Dr. Farrukh Waheed.
-Status: POC complete. Gate rule (minimum 2 passed), tree-sitter parser, 18 rules across Java and Python.
+## Vision
 
-## 1. Overview
+Enable developers to validate code against structured requirements before execution, using static analysis guided by AI-generated test cases, with no cloud dependency or runtime execution.
 
-RefactorSense is an extension for the VS Code family of editors (VS Code, Kiro, Cursor, Windsurf).
-When the developer clicks **RefactorSense: Run**, the extension checks the open Java or Python file
-against **18 defined rules before the code executes** (10 for Java, 8 for Python). The side panel
-shows which rules passed and which failed. The code runs only if enough rules pass.
+## Goal
 
-The pipeline: load file → detect language → parse with tree-sitter → check syntax → run all
-enabled rules → evaluate the gate → show results in the panel → run or block.
+Demonstrate requirement-driven static validation as a proof-of-concept for two domains (Hospital Management, Inventory Management), achieving conservative evidence classification (PASSED/FAILED/UNVERIFIED) with an extensible foundation for future domains and languages.
 
-## 2. Goals
+## User Stories
 
-1. Build one extension that installs and works in Kiro (demo editor) and VS Code (backup).
-2. Parse Java and Python code into an AST with tree-sitter (no compiler required).
-3. Implement 10 Java rules and 8 Python rules so the result depends on the real code.
-4. Block execution when fewer than the minimum number of rules pass.
-5. Show every rule as passed or failed, with reason and line number, in a side panel.
-6. Provide the three interfaces required by the Milestone 2 rubric: Wrapper, Customization, Debugging.
-7. Build test-first (red, green, refactor).
+### Developer (Day 1: Setup)
+> As a developer, I want to import requirements into my VS Code workspace so that my code is validated against them.
 
-## 3. Non-Goals (out of scope for the POC)
+**Acceptance Criteria:**
+- I can point RefactorSense to a requirements file (JSON, Markdown, text)
+- Requirements are stored in `.refactorsense/requirements.json` with a fingerprint
+- Duplicate imports don't create duplicates
+- Error handling for malformed files
 
-- AI/LLM fix generation, validation pipeline, diffs, Apply/Reject.
-- Audit log and exportable summary report.
-- Multi-file projects, Maven/Gradle builds, dependency analysis.
-- Publishing to a marketplace.
-- Full type resolution across files (all heuristics are single-file only).
+### Developer (Day 2: Generation)
+> As a developer, I want to generate test cases from requirements using local AI so that validation is automatic and requirement-traceable.
 
-## 4. Users
+**Acceptance Criteria:**
+- I trigger case generation without leaving the editor
+- Ollama qwen2.5-coder:7b runs locally (no cloud call)
+- Cases are stored in `.refactorsense/cases.json` with requirement/module linkage
+- Fingerprint stored to detect stale cases
+- Generation nondeterminism is acknowledged (may differ on rerun)
 
-- **Developer (primary):** writes Java or Python in Kiro or VS Code and wants problems caught before running.
-- **Evaluator / supervisor:** needs a predictable live demo with both languages.
+### Developer (Daily: Validation & Run)
+> As a developer, I want to see my code validated live and run only if minimum distinct cases pass so that I catch requirement violations early.
 
-## 5. The Run Gate (core behaviour)
+**Acceptance Criteria:**
+- Save or Run command triggers validation
+- Sidebar shows cases grouped by module with status (PASSED/FAILED/UNVERIFIED)
+- Evidence is explained (e.g., "Entry guard found", "Pattern not supported")
+- Run blocked if fewer than 2 distinct PASSED cases (default)
+- Syntax errors always block run
+- Run executes the saved file from its own directory (normal behavior)
 
-1. Developer clicks **RefactorSense: Run** (shortcut: Ctrl+Shift+R).
-2. The extension detects the language from the file extension (`.java` or `.py`).
-3. The file is parsed with tree-sitter. A syntax error blocks execution immediately with a line number.
-4. All enabled rules for that language are evaluated. Each returns Passed or Failed with line numbers.
-5. Passed count is compared with `minPassCount` (default **2**, configurable in settings).
-6. If `passedCount >= minPassCount`, the file runs in the integrated terminal.
-7. Otherwise execution is blocked: "Blocked: X of N passed, minimum is Y".
-8. Saving a file refreshes the analysis only — the program runs only on an explicit Run command.
+### Developer (Troubleshooting)
+> As a developer, I want to understand why a case is UNVERIFIED or why my code didn't pass the gate.
 
-## 6. The 18 Rules
+**Acceptance Criteria:**
+- Sidebar shows exact evidence classification per case
+- Hover or click reveals pattern details
+- Output channel logs validation reasoning
+- Clear message if requirements/cases are out of sync (fingerprint mismatch)
 
-### Java (10 rules)
+## Supported Languages & Domains
 
-| ID | Category | Rule | Fails when |
-|---|---|---|---|
-| RS-P01 | Performance | No string concatenation in a loop | `+` or `+=` on a String inside a loop |
-| RS-P02 | Performance | No contains() on a List in a loop | `.contains(...)` on a List inside a loop |
-| RS-P03 | Performance | No autoboxing in a loop | Integer/Long/Double updated inside a loop |
-| RS-Q01 | Quality | Nesting depth limit | Control structures nested more than 3 deep |
-| RS-Q02 | Quality | Method length limit | A method body exceeds 30 lines |
-| RS-Q03 | Quality | No empty catch blocks | A catch block has no statements |
-| RS-Q04 | Quality | No unused imports | An imported name is never used |
-| RS-Q05 | Quality | No magic numbers | A literal other than 0, 1, -1 outside a constant |
-| RS-Q06 | Quality | Parameter count limit | A method has more than 4 parameters |
-| RS-Q07 | Quality | Cyclomatic complexity limit | A method has complexity above 10 |
+### Java
+- **Patterns**: Numeric boundaries, null checks, rejection guards
+- **Scope**: Entry-level validation; narrower than Python
+- **Domains**: Hospital Admission (sample), future expansion
+- **Known gaps**: Collections, enums, exceptions, state updates (Phase 06)
 
-### Python (8 rules)
+### Python
+- **Patterns**: Null/blank, ranges, type checks, membership, state updates
+- **Scope**: Advanced contract validation (Phase 05 complete)
+- **Domains**: Hospital Management, Inventory Management (samples)
+- **Known gaps**: None in core patterns (extensible for new domains)
 
-| ID | Category | Rule | Fails when |
-|---|---|---|---|
-| PY-P01 | Performance | No string concatenation in a loop | `+` or `+=` on a string inside a loop |
-| PY-Q01 | Quality | Nesting depth limit | Control structures nested more than 3 deep |
-| PY-Q02 | Quality | Function length limit | A function body exceeds 30 lines |
-| PY-Q03 | Quality | No bare except | A bare `except:` catches all exceptions |
-| PY-Q04 | Quality | No unused imports | An imported name is never used |
-| PY-Q05 | Quality | No magic numbers | A literal other than 0, 1, -1 outside a constant |
-| PY-Q06 | Quality | Parameter count limit | A function has more than 4 parameters |
-| PY-Q07 | Quality | Cyclomatic complexity limit | A function has complexity above 10 |
+## Validation Scope
 
-## 7. Required Interfaces (Milestone 2 rubric)
+### In Scope (Static Analysis)
+- Entry guards (pre-condition checks)
+- Numeric/boolean boundaries
+- Null/blank validation
+- Type checks (Python)
+- Collection membership (Python)
+- State update contracts (Python, with limitations)
+- Code that runs before any side effects
 
-- **Wrapper:** the Run command wraps program execution with the analysis check.
-- **Customization:** settings for `minPassCount`, per-rule enable/disable, and thresholds — applied on the next Run without reloading.
-- **Debugging:** an Output channel "RefactorSense" logging language, syntax result, each rule decision, and the gate decision.
+### Out of Scope (Not Static)
+- Runtime type inference
+- Full symbolic execution
+- Dynamic behavior or logic bugs
+- Cross-method or cross-module contracts
+- Loop invariants
+- Arbitrary formulas or non-linear constraints
+- Execution speed or resource usage
 
-## 8. Acceptance Criteria
+## Evidence Model
 
-**Java:**
-- `bad.java`: 0 of 10 pass → blocked, panel lists failures with lines.
-- `medium.java`: 6 of 10 pass → allowed, program runs in terminal.
-- `good.java`: 10 of 10 pass → allowed, program runs.
-- Syntax error in Java: blocked with line number.
+**PASSED**: Static evidence directly matches the allowed condition
+- Guard found and semantics match
+- Conservative: only on established patterns
+- Example: Code `if (id == null) throw` matches `id != null`
 
-**Python:**
-- `bad.py`: 0 of 8 pass → blocked.
-- `medium.py`: 5 of 8 pass → allowed, program runs.
-- `good.py`: 8 of 8 pass → allowed, program runs.
-- Syntax error in Python: blocked with line number.
+**FAILED**: Static evidence contradicts the allowed condition
+- Guard found but inverted or negated
+- Conservative: only when contradiction is clear
+- Example: Code `if (id != null) throw` (inverse) for `id != null`
 
-**Both languages:**
-- `minPassCount` changed → next Run uses new value without reload.
-- Rule disabled in settings → skipped, not counted in total.
-- Saving a file updates the panel but never executes the program.
-- Closing the analysed file and pressing Run analyses no file; the panel returns to idle.
-- All rules have tests that fail before and pass after implementation.
+**UNVERIFIED**: No clear evidence either way
+- Pattern not found, unsupported, or ambiguous
+- May be correct, may be wrong; we cannot tell
+- Example: Complex expression, state-dependent, or no guard at all
 
-## 9. Demo Plan (Kiro)
+## Gate Policy
 
-1. Open `samples/java/bad.java` → Run → blocked, 0/10, panel shows failures.
-2. Open `samples/java/medium.java` → Run → allowed, 6/10, program runs.
-3. Open `samples/java/good.java` → Run → allowed, 10/10.
-4. Open `samples/python/bad.py` → Run → blocked, 0/8, Python badge in panel.
-5. Open `samples/python/good.py` → Run → allowed, 8/8.
-6. Change `minPassCount` to 7 → run medium.java → now blocked (6 < 7).
-7. Open Output → RefactorSense → show the debug log.
+**Run Allowed**: Distinct PASSED cases ≥ `minPassCount` (default: 2)
+- Minimum threshold ensures basic coverage
+- Distinct: counted once per unique case ID, not per occurrence
+- Syntax error or zero passes → always block
 
-## 10. Constraints and Assumptions
+**Run Blocked**: Below threshold or syntax error
+- Clear reason given (threshold not met, syntax error)
+- Developer must fix code and rerun
 
-- Single-file analysis. No type resolution across files.
-- Java: run with `java File.java` (JDK 11+).
-- Python: run with `python file.py` (Python 3).
-- Kiro is VS Code-based and accepts a `.vsix` extension.
+## Local AI & No Cloud Dependency
 
-## 11. Known Limitations
+- **Model**: qwen2.5-coder:7b (runs in local Ollama)
+- **Prerequisite**: Ollama installed and `ollama pull qwen2.5-coder:7b`
+- **Why local**: Data privacy, offline operation, deterministic control
+- **Nondeterminism**: Same requirements may generate slightly different cases
 
-See `docs/KNOWN_LIMITATIONS.md` for the full list. Key points:
-- RS-P02 only flags List/ArrayList/LinkedList/Vector (not Collection, Set, Map).
-- RS-P01/P03 and PY-P01 scope to declarations in the same method/function.
-- `except Exception: pass` is not flagged by PY-Q03.
-- Magic number heuristics (RS-Q05, PY-Q05) use a fixed allowed set; decisions are in DECISIONS.md.
+## Extensibility & Customization
 
-## 12. Design Decisions
+### New Domains
+1. Create requirements file with module/requirement structure
+2. Import into workspace
+3. Generate cases
+4. Write fixtures with good/bad examples
+5. Extend patterns in evidence.ts or python-contracts.ts as needed
 
-All design decisions are recorded in `docs/DECISIONS.md`.
-Key decisions: D2 (Collection not flagged by P02), D4 (Integer/Long/Double only for P03),
-D5 (case labels not flagged by Q05), D13 (except Exception: pass not flagged by Q03).
+### Settings
+- `minPassCount`: Adjust gate threshold
+- `ollama.baseUrl`: Point to different Ollama server (future)
+- `ollama.model`: Change model (future; qwen2.5-coder:7b current)
+
+### Patterns
+- Add bounded pattern matching to `src/validation/python-contracts.ts`
+- Add simple checks to `src/validation/evidence.ts`
+- Test with `test/validation/*.test.ts`
+
+## Success Criteria
+
+### MVP (Current v2.1.7)
+- ✅ Import requirements
+- ✅ Generate cases with AI
+- ✅ Validate live code (file-level, cursor-independent)
+- ✅ Classify evidence (PASSED/FAILED/UNVERIFIED)
+- ✅ Gate execution (minimum 2 passes)
+- ✅ Hospital domain (Python, 24 requirements)
+- ✅ Inventory domain (Python, 24 requirements)
+- ✅ Java support (narrower scope)
+- ✅ No cloud dependency
+- ✅ 358 tests pass, 1 skipped
+
+### Phase 06 (Future)
+- Java pattern parity with Python
+- New domains (beyond Hospital/Inventory)
+- Richer diagnostics and refactoring hints
+- Full requirement-to-code traceability in IDE
+
+## Non-Goals
+
+- Full semantic verification or type checking
+- Logic bug detection
+- Performance optimization
+- General-purpose code review
+- Replacing compilers or interpreters
+- Paid/cloud services or online collaboration
+- Support for other languages (beyond Java/Python for now)
+- Automatic code fixes
+
+## Constraints
+
+- **Local-first**: No cloud calls, Ollama must run locally
+- **Static only**: No code execution during validation
+- **Offline capable**: After initial setup
+- **Extensible but bounded**: Support new patterns, not arbitrary formulas
+- **Conservative**: PASSED only on clear evidence; UNVERIFIED on doubt
+
+## Rollout & Support
+
+### Beta Phase (Current)
+- Sample domains only (Hospital, Inventory)
+- Proof-of-concept status
+- Testing and feedback from developers
+- Known limitations documented
+
+### Stability
+- Keep previous VSIX as rollback
+- Explicit version increments only
+- Test suite must pass before release
+
+## Acceptance Criteria for Release
+
+1. All 42 test suites pass (358 tests)
+2. Build succeeds with no warnings (typecheck 0 errors)
+3. WASM binaries present and verified
+4. Documentation current and accurate
+5. Samples (Hospital, Inventory) work end-to-end
+6. No hardcoded AI variables or test data
+7. Requirements fingerprinting prevents stale cache
+8. Gate logic consistent across all entry points
+
+## References
+
+- **docs/ARCHITECTURE.md**: Current folder structure and data flow
+- **docs/DECISIONS.md**: Design decisions and rationale
+- **docs/KNOWN_LIMITATIONS.md**: Specific gaps and workarounds
+- **README.md**: User-facing quick start
