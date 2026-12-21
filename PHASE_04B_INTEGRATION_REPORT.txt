@@ -1,0 +1,350 @@
+================================================================================
+PHASE 04B INTEGRATION REPORT
+RefactorSense v2.1.4 — Enhanced Module Identification
+================================================================================
+
+INTEGRATION DATE: 2026-12-18 01:45:00 to 01:51:50
+DURATION: ~6 minutes
+
+================================================================================
+INTEGRATION SUMMARY
+================================================================================
+
+STATUS: ✅ INTEGRATION COMPLETE - ALL TESTS PASS
+
+Tasks Completed:
+  ✅ Replaced src/validation/context.ts with Phase 04B implementation
+  ✅ Added test/validation/context-phase04b.test.ts regression tests
+  ✅ Created samples/python/PatientDischarge.py for practical testing
+  ✅ Added test/integration/phase04b-practical.test.ts integration tests
+  ✅ Verified TypeScript compilation
+  ✅ Verified build process
+  ✅ Verified all tests pass
+  ✅ Verified no regressions to existing functionality
+
+================================================================================
+FILES MODIFIED/ADDED
+================================================================================
+
+REPLACED:
+  ✅ src/validation/context.ts
+     - Previous: 165 lines (Phase 04A baseline)
+     - New: 180 lines (Phase 04B with structural precedence)
+     - Change: Enhanced retrieveRelevantCases() with distinctive-token requirement
+
+ADDED:
+  ✅ test/validation/context-phase04b.test.ts (11 tests)
+     - Structural module identification tests
+     - Discharge vs admission disambiguation
+     - Multi-class file handling
+     - Standalone function support
+     - Hospital-agnostic module matching
+
+ADDED:
+  ✅ samples/python/PatientDischarge.py
+     - Python discharge module demonstration
+     - __init__, discharge_patient, has_active_admission helper functions
+     - Suitable for FYP demonstration
+
+ADDED:
+  ✅ test/integration/phase04b-practical.test.ts (6 tests)
+     - File-level context detection
+     - Function-level context detection
+     - Helper function handling (has_active_admission inside discharge)
+     - Multi-module verification (all 4 hospital modules)
+     - Genuine ambiguity detection
+
+================================================================================
+TEST RESULTS
+================================================================================
+
+FULL TEST SUITE:
+  Test Files: 29 passed | 1 skipped (30 total)
+  Tests:      214 passed | 1 skipped (215 total)
+  Duration:   2.55 seconds
+  Status:     ✅ ALL TESTS PASS
+
+NEW TESTS ADDED:
+  Phase 04B Structural Tests:    11 tests ✅ PASS
+  Phase 04B Practical Tests:     6 tests ✅ PASS
+  Total New Tests:              17 tests ✅ PASS
+
+TYPESCRIPT COMPILATION:
+  Errors:   0
+  Warnings: 0
+  Status:   ✅ PASS
+
+BUILD:
+  Command:  npm run build
+  Result:   ✅ SUCCESS
+  Output:   Clean esbuild completion
+
+REGRESSION CHECK:
+  Previous baseline: 197 tests (from Phase 04A)
+  Current result:   214 tests (Phase 04A + 17 new Phase 04B tests)
+  Regression:       0 (all original tests still pass + 17 new)
+  Status:           ✅ NO REGRESSIONS
+
+================================================================================
+PHASE 04B IMPLEMENTATION DETAILS
+================================================================================
+
+KEY CHANGES IN src/validation/context.ts:
+
+1. Structural Precedence
+   - Enclosing class now takes priority over helper function names
+   - Pattern: If currentClassName is set, use it for matching
+   - Prevents "has_active_admission" function from triggering MOD-01
+   - Instead, PatientDischarge class triggers MOD-03
+
+2. Distinctive Token Requirement
+   - Module words must have at least one "distinctive" token
+   - Distinctive = appears in target module but not others
+   - Example: "discharge" is distinctive for MOD-03, not in MOD-01
+   - Prevents shared-only matches (e.g., "Patient" in both MOD-01 and MOD-03)
+
+3. Multi-Class File Handling
+   - Multiple classes with conflicting modules → AMBIGUOUS
+   - Single class match from multiple → Use that module
+   - Current cursor class takes precedence in ambiguous situations
+
+4. Fuzzy Fallback Retained
+   - When exact match fails, falls back to fuzzy (normalized) matching
+   - Maintains backward compatibility
+   - Example: "admission" and "admi" match via normalization
+
+5. Standalone Function Support
+   - If no class context, function name used for matching
+   - Example: discharge_patient function alone → MOD-03
+
+================================================================================
+PRACTICAL TESTING RESULTS
+================================================================================
+
+TEST 1: PatientDischarge at File Level
+  File:              samples/python/PatientDischarge.py
+  Cursor Position:   Line 0, Column 0 (file level, not in function)
+  Context Detected:
+    - classNames: ['PatientDischarge']
+    - functionNames: [__init__, has_active_admission, get_occupied_beds, discharge_patient, admit_patient_to_bed]
+    - currentClassName: undefined (outside any class)
+    - currentFunctionName: undefined (outside any function)
+  Module Identified: MOD-03 ✅ (Patient Discharge)
+  Cases Retrieved:   2 (correct number for MOD-03)
+  Ambiguous:        false
+
+TEST 2: Inside discharge_patient Function
+  Cursor Position:   Line 40, Inside discharge_patient function
+  Context Detected:
+    - currentClassName: PatientDischarge
+    - currentFunctionName: discharge_patient
+  Module Identified: MOD-03 ✅ (Patient Discharge)
+  Result:           Enclosing class context correctly used
+  Ambiguous:        false
+
+TEST 3: Inside __init__ Helper Function
+  Cursor Position:   Line 16, Inside __init__ function
+  Context Detected:
+    - currentClassName: PatientDischarge
+    - currentFunctionName: (varies, but enclosing class is consistent)
+  Module Identified: MOD-03 ✅ (Patient Discharge)
+  Result:           Enclosing class prioritized over helper names
+  Ambiguous:        false
+
+TEST 4: Inside has_active_admission Helper Function
+  Cursor Position:   Line 20, Inside has_active_admission function
+  Context Detected:
+    - currentClassName: PatientDischarge
+    - currentFunctionName: has_active_admission
+  Module Identified: MOD-03 ✅ (Patient Discharge)
+  Result:           Despite "active_admission" suggesting MOD-01, enclosing class PatientDischarge correctly selects MOD-03
+  Ambiguous:        false
+  Critical Success: Helper function names no longer cause false module selection
+
+TEST 5: Other Modules Still Work
+  Java PatientAdmission:    MOD-01 ✅ (Patient Admission)
+  Java AppointmentBooking:  MOD-02 ✅ (Appointment Booking)
+  Java HospitalBilling:     MOD-04 ✅ (Hospital Billing)
+  Result:                   All other modules correctly identified
+
+TEST 6: Genuine Ambiguity Detection
+  Test Input:   "Patient" class only
+  Context:
+    - classNames: ['Patient']
+    - No distinctive terms beyond "Patient"
+  Module Identified: AMBIGUOUS ✅
+  Reason:            "Patient" appears in both MOD-01 and MOD-03, with no distinctive tokens
+  Cases Retrieved:   None (empty array for ambiguous context)
+  Result:           Genuine ambiguity correctly detected and blocked
+
+================================================================================
+DISTINCTIVE TOKEN REQUIREMENT ANALYSIS
+================================================================================
+
+Hospital Module Distinctive Words:
+
+MOD-01 (Patient Admission):
+  Tokens: [patient, admission]
+  Distinctive (not in other modules): [admission]
+  Shared: [patient]
+
+MOD-02 (Appointment Booking):
+  Tokens: [appointment, booking]
+  Distinctive: [appointment, booking] (all unique to this module)
+  Shared: none
+
+MOD-03 (Patient Discharge):
+  Tokens: [patient, discharge]
+  Distinctive: [discharge]
+  Shared: [patient]
+
+MOD-04 (Hospital Billing):
+  Tokens: [hospital, billing]
+  Distinctive: [hospital, billing] (mostly unique)
+  Shared: none
+
+Matching Logic:
+  PatientDischarge class:
+    - Tokens: [patient, discharge]
+    - MOD-01: patient ✓, but no distinctive match (admission not found)
+    - MOD-03: patient ✓, discharge ✓ (distinctive token found!)
+    - Score: MOD-03 wins with 1 distinctive token vs MOD-01 with 0
+
+  Patient class (ambiguous):
+    - Tokens: [patient]
+    - MOD-01: patient ✓, but no distinctive tokens available
+    - MOD-03: patient ✓, but no distinctive tokens available
+    - Both modules score equally (0 distinctive) → AMBIGUOUS
+
+================================================================================
+BACKWARD COMPATIBILITY CHECK
+================================================================================
+
+Existing Tests Still Passing:
+  ✅ test/validation/retrieval.test.ts (8 tests)
+  ✅ test/validation/context-integration.test.ts (4 tests)
+  ✅ test/validation/context-detection.test.ts (5 tests)
+  ✅ test/integration/hospital-validation.test.ts (5 tests)
+  ✅ test/integration/hospital-backward-compat.test.ts (4 tests)
+  ✅ All other validation tests (100+ tests)
+
+Legacy Compatibility Functions Preserved:
+  ✅ symbolsFromTree() - Still works
+  ✅ retrieveCases() - Still works
+  ✅ extractCodeContext() - API unchanged
+
+No Breaking Changes:
+  ✅ Function signatures identical
+  ✅ Interface CodeContext unchanged
+  ✅ Return types consistent
+  ✅ Fallback mechanisms retained
+
+================================================================================
+INTEGRATION VERIFICATION CHECKLIST
+================================================================================
+
+Pre-Integration:
+  ✅ Phase 04A backup preserved at C:\Users\sa182\Desktop\RefactorSense_Backup_Phase04A
+  ✅ Baseline tests verified (197 passed)
+
+Integration Steps:
+  ✅ Copied Phase 04B context.ts to src/validation/context.ts
+  ✅ Added Phase 04B regression tests
+  ✅ Created Python discharge sample for testing
+  ✅ Added practical integration tests
+
+Verification:
+  ✅ TypeScript compiles (0 errors)
+  ✅ Build succeeds
+  ✅ All tests pass (214 tests)
+  ✅ No regressions detected
+  ✅ Practical tests confirm discharge identification
+  ✅ Ambiguity detection still works
+  ✅ All 4 hospital modules work correctly
+  ✅ Helper functions don't cause false positives
+
+Post-Integration:
+  ✅ Files not modified: requirements, cases, gate, validation, AI generation
+  ✅ Version not incremented
+  ✅ VSIX not repackaged
+  ✅ Ready for review
+
+================================================================================
+RECOMMENDED NEXT STEPS
+================================================================================
+
+Option 1: Accept Phase 04B Integration
+  - All tests pass
+  - No regressions
+  - Practical tests confirm discharge module identification works
+  - Ready for production use
+
+Option 2: Conduct Manual Testing
+  - Test in VS Code with actual hospital FYP files
+  - Verify sidebar shows correct module names
+  - Confirm gate allows discharge files with applicable cases
+
+Option 3: Review Implementation
+  - See src/validation/context.ts for detailed comments
+  - Review test/validation/context-phase04b.test.ts for specifications
+  - Review test/integration/phase04b-practical.test.ts for behavior
+
+Option 4: Deploy
+  - Run npm run package to create new VSIX
+  - Version bump would be appropriate (e.g., 2.1.5)
+  - Current version remains 2.1.4 as requested
+
+================================================================================
+SUMMARY OF IMPROVEMENTS
+================================================================================
+
+Before Phase 04B:
+  - PatientDischarge with has_active_admission function: might be ambiguous
+  - "Patient" class alone: ambiguous (expected)
+  - No distinctive token requirement
+
+After Phase 04B:
+  ✅ PatientDischarge correctly identified even with misleading helper functions
+  ✅ Enclosing class context takes priority
+  ✅ Distinctive token requirement prevents shared-only matches
+  ✅ Genuine ambiguity still properly detected
+  ✅ All hospital modules work correctly
+  ✅ No regression in existing functionality
+
+Result:
+  Hospital Management FYP demonstration now ready with reliable module identification
+  for discharge files at all cursor positions.
+
+================================================================================
+FILES NOT MODIFIED (As Required)
+================================================================================
+
+Preserved:
+  ✅ src/requirements/types.ts - Requirements schema unchanged
+  ✅ src/requirements/repository.ts - Requirements loading unchanged
+  ✅ src/cases/repository.ts - Cases loading unchanged
+  ✅ src/validation/evidence.ts - Validation logic unchanged
+  ✅ src/gate/gate.ts - Execution gate unchanged
+  ✅ src/ai/generator.ts - Case generation unchanged
+  ✅ src/monitoring/service.ts - Gate status determination unchanged
+  ✅ All other source files unchanged
+  ✅ package.json version remains 2.1.4
+
+================================================================================
+FINAL STATUS
+================================================================================
+
+Phase 04B Integration: ✅ COMPLETE
+All Tests:            ✅ PASS (214/215, 1 skipped)
+TypeScript:           ✅ PASS (0 errors)
+Build:                ✅ PASS
+Practical Tests:      ✅ PASS (6/6)
+Regressions:          ✅ NONE
+Ready for Review:     ✅ YES
+
+================================================================================
+END OF PHASE 04B INTEGRATION REPORT
+================================================================================
+
+Timestamp: 2026-12-18 01:51:50
+Integration Completed Successfully

@@ -1,0 +1,190 @@
+{
+  "name": "Inventory Management System",
+  "description": "Fresh requirements for a requirement-driven validation demonstration. These are simplified demonstration business policies, not production specifications.",
+  "problemStatement": "Prevent invalid product registration, stock transactions, alerts and audit records.",
+  "actors": [
+    {
+      "id": "ACT-01",
+      "name": "Warehouse manager",
+      "description": "Warehouse manager operates the system within assigned responsibilities."
+    },
+    {
+      "id": "ACT-02",
+      "name": "Stock clerk",
+      "description": "Stock clerk operates the system within assigned responsibilities."
+    },
+    {
+      "id": "ACT-03",
+      "name": "Inventory auditor",
+      "description": "Inventory auditor operates the system within assigned responsibilities."
+    }
+  ],
+  "modules": [
+    {
+      "id": "MOD-PRODUCT",
+      "name": "Product Registration",
+      "description": "Product Registration business rules and outcomes."
+    },
+    {
+      "id": "MOD-STOCK",
+      "name": "Stock Management",
+      "description": "Stock Management business rules and outcomes."
+    },
+    {
+      "id": "MOD-ALERT",
+      "name": "Stock Alerts",
+      "description": "Stock Alerts business rules and outcomes."
+    },
+    {
+      "id": "MOD-AUDIT",
+      "name": "Inventory Audit",
+      "description": "Inventory Audit business rules and outcomes."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "REQ-01",
+      "moduleId": "MOD-PRODUCT",
+      "kind": "precondition",
+      "text": "Reject registration if the product identifier is missing or blank."
+    },
+    {
+      "id": "REQ-02",
+      "moduleId": "MOD-PRODUCT",
+      "kind": "precondition",
+      "text": "Reject registration if the product name is missing or blank."
+    },
+    {
+      "id": "REQ-03",
+      "moduleId": "MOD-PRODUCT",
+      "kind": "precondition",
+      "text": "Reject registration if the product identifier already exists in the catalogue."
+    },
+    {
+      "id": "REQ-04",
+      "moduleId": "MOD-PRODUCT",
+      "kind": "constraint",
+      "text": "Unit price must be non-negative; zero is allowed."
+    },
+    {
+      "id": "REQ-05",
+      "moduleId": "MOD-PRODUCT",
+      "kind": "constraint",
+      "text": "Opening quantity must be a whole number between 0 and 1000 inclusive."
+    },
+    {
+      "id": "REQ-06",
+      "moduleId": "MOD-PRODUCT",
+      "kind": "postcondition",
+      "text": "Successful registration adds a product record with the supplied identifier, name, unit price and opening quantity."
+    },
+    {
+      "id": "REQ-07",
+      "moduleId": "MOD-STOCK",
+      "kind": "precondition",
+      "text": "Reject a stock transaction if the product identifier does not exist in the catalogue."
+    },
+    {
+      "id": "REQ-08",
+      "moduleId": "MOD-STOCK",
+      "kind": "constraint",
+      "text": "Transaction quantity must be a whole number greater than zero."
+    },
+    {
+      "id": "REQ-09",
+      "moduleId": "MOD-STOCK",
+      "kind": "constraint",
+      "text": "Reject a stock issue if the transaction quantity exceeds current stock."
+    },
+    {
+      "id": "REQ-10",
+      "moduleId": "MOD-STOCK",
+      "kind": "constraint",
+      "text": "Reject a stock receipt if current stock plus transaction quantity exceeds 10000 units for that product."
+    },
+    {
+      "id": "REQ-11",
+      "moduleId": "MOD-STOCK",
+      "kind": "postcondition",
+      "text": "Successful receipt increases the product stock by the transaction quantity."
+    },
+    {
+      "id": "REQ-12",
+      "moduleId": "MOD-STOCK",
+      "kind": "postcondition",
+      "text": "Successful issue decreases the product stock by the transaction quantity."
+    },
+    {
+      "id": "REQ-13",
+      "moduleId": "MOD-ALERT",
+      "kind": "constraint",
+      "text": "Current stock quantity must be a non-negative whole number."
+    },
+    {
+      "id": "REQ-14",
+      "moduleId": "MOD-ALERT",
+      "kind": "constraint",
+      "text": "Reorder threshold must be a whole number between 1 and 1000 inclusive."
+    },
+    {
+      "id": "REQ-15",
+      "moduleId": "MOD-ALERT",
+      "kind": "constraint",
+      "text": "Maximum stock threshold must be a whole number greater than the reorder threshold and no greater than 10000."
+    },
+    {
+      "id": "REQ-16",
+      "moduleId": "MOD-ALERT",
+      "kind": "businessRule",
+      "text": "Return an out-of-stock alert exactly when current stock equals zero."
+    },
+    {
+      "id": "REQ-17",
+      "moduleId": "MOD-ALERT",
+      "kind": "businessRule",
+      "text": "Return a low-stock alert exactly when current stock is greater than zero and less than or equal to the reorder threshold."
+    },
+    {
+      "id": "REQ-18",
+      "moduleId": "MOD-ALERT",
+      "kind": "businessRule",
+      "text": "Return an overstock alert exactly when current stock exceeds the maximum stock threshold."
+    },
+    {
+      "id": "REQ-19",
+      "moduleId": "MOD-AUDIT",
+      "kind": "precondition",
+      "text": "Reject an audit record if the transaction identifier is missing or blank."
+    },
+    {
+      "id": "REQ-20",
+      "moduleId": "MOD-AUDIT",
+      "kind": "precondition",
+      "text": "Reject an audit record if the product identifier is missing or blank."
+    },
+    {
+      "id": "REQ-21",
+      "moduleId": "MOD-AUDIT",
+      "kind": "constraint",
+      "text": "Transaction type must be either RECEIPT or ISSUE."
+    },
+    {
+      "id": "REQ-22",
+      "moduleId": "MOD-AUDIT",
+      "kind": "constraint",
+      "text": "Recorded transaction quantity must be a whole number greater than zero."
+    },
+    {
+      "id": "REQ-23",
+      "moduleId": "MOD-AUDIT",
+      "kind": "precondition",
+      "text": "Reject an audit record if its transaction identifier already exists in the audit history."
+    },
+    {
+      "id": "REQ-24",
+      "moduleId": "MOD-AUDIT",
+      "kind": "postcondition",
+      "text": "Successful audit recording appends exactly one record containing transaction identifier, product identifier, transaction type and quantity."
+    }
+  ]
+}

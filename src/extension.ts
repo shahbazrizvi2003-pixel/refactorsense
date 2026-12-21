@@ -2,14 +2,22 @@ import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { configureParser } from './parser/java-parser';
 import { configurePythonParser } from './parser/python-parser';
-import { registry } from './rules/registry';
-import { pythonRegistry } from './rules/python/registry-python';
 import { disposeRunnerTerminal, runJavaFile, runPythonFile } from './runner/runner';
 import { log, logSection, getLogger } from './logger';
 import { readConfig } from './config';
 import { analyze } from './analyze';
 import { isSupportedLanguage, pickRunTarget } from './run-target';
 import { RefactorSensePanel } from './ui/panel';
+import { createAnalysisCoordinator } from './monitoring/coordinator';
+import { tracedValidate } from './diagnostics/traced-validate';
+import { getActiveCursor } from './diagnostics/editor-cursor';
+import { BUILD_STAMP, hashSource, setTraceSink, summarize, trace } from './diagnostics/trace';
+import type { TraceTrigger } from './diagnostics/trace';
+import { determineGateStatus } from './monitoring/service';
+import { formatValidationForDisplay } from './ui/sidebar-data';
+import { registerRequirementsCommands } from './requirements/commands';
+import { registerAICommands } from './ai/commands';
+import { registerCasesCommands } from './cases/commands';
 import type { GateResult } from './gate/gate';
 
 type AnalysisMode = 'run' | 'analyse';
@@ -21,6 +29,8 @@ let diagnosticCollection: vscode.DiagnosticCollection;
 let statusBarItem: vscode.StatusBarItem;
 
 export function activate(context: vscode.ExtensionContext): void {
+  setTraceSink(line => log(line));
+  log(`Activated build ${BUILD_STAMP} (v${context.extension?.packageJSON?.version ?? 'unknown'})`);
   try {
     configureParser({
       coreWasmPath: vscode.Uri.joinPath(
@@ -59,6 +69,62 @@ export function activate(context: vscode.ExtensionContext): void {
       webviewOptions: { retainContextWhenHidden: true },
     })
   );
+
+  // 3a. Register requirements management commands
+  registerRequirementsCommands(context);
+
+  // 3b. Register AI generation commands
+  registerAICommands(context);
+
+  // 3c. Register test case commands
+  registerCasesCommands(context);
+
+  // 3d. Create real-time analysis coordinator (Phase 7-9 integration)
+  const folders = vscode.workspace.workspaceFolders;
+  let coordinator: ReturnType<typeof createAnalysisCoordinator> | undefined;
+  
+  if (folders?.length) {
+    const workspaceRoot = folders[0].uri.fsPath;
+    coordinator = createAnalysisCoordinator(workspaceRoot, panel, result => {
+      if (!result) {
+        statusBarItem.text = '$(sync~spin) RefactorSense…';
+        statusBarItem.backgroundColor = undefined;
+        return;
+      }
+      const gate = determineGateStatus(result);
+      updateStatusBar({ ...gate, minPass: 2, results: result.findings });
+    });
+    
+    // Hook real-time analysis to text changes (500ms debounce)
+    context.subscriptions.push(
+      vscode.workspace.onDidChangeTextDocument(event => {
+        if (isSupportedLanguage(event.document.languageId)) {
+          coordinator?.onDocumentChange(
+            event.document,
+            (event.contentChanges?.length ?? 0) > 0 ? 'document-edit' : 'document-state-change'
+          );
+        }
+      })
+    );
+
+    // Hook to editor switches
+    context.subscriptions.push(
+      vscode.window.onDidChangeActiveTextEditor(editor => {
+        coordinator?.onEditorChange(editor);
+      })
+    );
+
+    const watcher = vscode.workspace.createFileSystemWatcher('**/.refactorsense/{requirements,cases}.json');
+    const refresh = (trigger: TraceTrigger) => coordinator?.onEditorChange(vscode.window.activeTextEditor, trigger);
+    const onWatch = () => refresh('watcher-refresh');
+    context.subscriptions.push(watcher, watcher.onDidChange(onWatch), watcher.onDidCreate(onWatch), watcher.onDidDelete(onWatch));
+    refresh('startup-refresh');
+
+    // Dispose coordinator on deactivation
+    context.subscriptions.push({
+      dispose: () => coordinator?.dispose(),
+    });
+  }
 
   // 4. Track the last active Java/Python editor by URI so the panel button
   //    always has a target even when the webview has stolen focus. The URI is
@@ -320,40 +386,101 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       log('Syntax: OK');
 
-      logSection(isPython ? 'Python rule results' : 'Rule results');
-      const allRules = isPython ? pythonRegistry : registry;
-      const resultById = new Map(gate.results.map(r => [r.ruleId, r]));
-      for (const rule of allRules) {
-        if (config.disabledRules.includes(rule.id)) {
-          log(`${rule.id}: SKIPPED`);
-          continue;
-        }
-        const result = resultById.get(rule.id);
-        if (!result) continue;
-        log(`${result.ruleId}: ${result.passed ? 'PASSED' : `FAILED (${result.findings.length})`}`);
-        if (!result.passed) {
-          for (const f of result.findings) log(`  → line ${f.line}: ${f.message}`);
+      // Phase 7-9: Get validation results from coordinator if available
+      let validationResultData: { allowed: boolean; passedCount: number; totalCount: number; minPass: number } | undefined;
+      if (coordinator && doc.uri.toString()) {
+        const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
+        const runTrigger: TraceTrigger = mode === 'run' ? 'run-command' : 'analyse-command';
+        const docUri = doc.uri.toString();
+        let runId: number | undefined;
+        const lastValidation = folder
+          ? await tracedValidate(folder.uri.fsPath, source, isPython ? 'python' : 'java', {
+              trigger: runTrigger, docUri, docVersion: doc.version, cursor: getActiveCursor(docUri),
+            }).then(r => { runId = r.runId; return r.result; }).catch(() => undefined)
+          : undefined;
+        if (lastValidation) {
+          const gateStatus = determineGateStatus(lastValidation);
+          
+          logSection('Requirement validation');
+          log(`Module: ${lastValidation.context.ambiguous ? 'Ambiguous' : 'Determined'}`);
+          log(`Relevant cases: ${lastValidation.findings.length}`);
+          const passed = lastValidation.findings.filter(f => f.status === 'passed').length;
+          log(`Passed: ${passed}`);
+          log(`Gate: ${gateStatus.allowed ? 'ALLOWED' : 'BLOCKED'}`);
+          if (!gateStatus.allowed) {
+            log(`Reason: ${gateStatus.reason}`);
+          }
+          
+          // Build complete validation result for sidebar
+          validationResultData = {
+            allowed: gateStatus.allowed && !gate.parseError,
+            passedCount: gateStatus.passedCount,
+            totalCount: gateStatus.totalCount,
+            minPass: 2,
+          };
+          
+          // Send detailed validation result to sidebar for display
+          const displayData = formatValidationForDisplay(
+            path.basename(filePath),
+            lastValidation.context,
+            lastValidation.findings
+          );
+          displayData.gateStatus = gateStatus;
+          
+          panel.post({
+            type: 'validationResult',
+            fileName: path.basename(filePath),
+            validation: displayData,
+          });
+          const summary = summarize(lastValidation.findings);
+          trace({
+            stage: 'publish', target: 'sidebar', trigger: runTrigger, docUri, runId,
+            sourceHash: hashSource(source), counts: summary.counts, case1: summary.case1, cases: summary.cases,
+            detail: 'Run/Analyse path (independent of coordinator snapshot)',
+          });
         }
       }
 
-      logSection('Gate decision');
-      log(`${gate.passedCount} of ${gate.totalCount} passed — minimum is ${gate.minPass}`);
-      log(`Gate: ${gate.allowed ? 'ALLOWED' : 'BLOCKED'}`);
-      updateDiagnostics(filePath, gate);
-      updateStatusBar(gate);
-      panel.post({ type: 'gateResult', data: gate, fileName: path.basename(filePath) });
+      if (!validationResultData) {
+        logSection('Requirement validation');
+        log('Real-time validation not available. Execution blocked.');
+      }
 
-      if (gate.allowed) {
+      logSection('Gate decision');
+      
+      // Use validation result if available, otherwise fall back to syntax-only gate
+      const finalGate: GateResult = validationResultData 
+        ? {
+            ...gate,
+            allowed: validationResultData.allowed,
+            passedCount: validationResultData.passedCount,
+            totalCount: validationResultData.totalCount,
+            minPass: validationResultData.minPass,
+          }
+        : { ...gate, allowed: false };
+
+      log(`${finalGate.passedCount} of ${finalGate.totalCount} passed — minimum is ${finalGate.minPass}`);
+      log(`Gate: ${finalGate.allowed ? 'ALLOWED' : 'BLOCKED'}`);
+      
+      updateDiagnostics(filePath, finalGate);
+      updateStatusBar(finalGate);
+      trace({
+        stage: 'consume', target: 'gate', trigger: mode === 'run' ? 'run-command' : 'analyse-command',
+        docUri: doc.uri.toString(), sourceHash: hashSource(source),
+        detail: `allowed=${finalGate.allowed} ${finalGate.passedCount}/${finalGate.totalCount} (status bar updated from same value)`,
+      });
+
+      if (finalGate.allowed && !doc.isClosed && doc.getText() === source && (mode !== 'run' || !doc.isDirty)) {
         if (mode === 'run') {
           vscode.window.showInformationMessage(
-            `RefactorSense: ${gate.passedCount}/${gate.totalCount} passed — running file…`
+            `RefactorSense: ${finalGate.passedCount}/${finalGate.totalCount} passed — running file…`
           );
           if (isJava) runJavaFile(filePath);
           else runPythonFile(filePath);
         }
       } else if (mode === 'run') {
         vscode.window.showWarningMessage(
-          `RefactorSense blocked: ${gate.passedCount}/${gate.totalCount} passed (need ${gate.minPass})`
+          `RefactorSense blocked: ${finalGate.passedCount}/${finalGate.totalCount} passed (need ${finalGate.minPass})`
         );
       }
     } finally {
@@ -419,21 +546,18 @@ function updateDiagnostics(filePath: string, gate: GateResult): void {
   const uri = vscode.Uri.file(filePath);
   const diags: vscode.Diagnostic[] = [];
 
-  for (const result of gate.results) {
-    if (result.passed) continue;
-    for (const finding of result.findings) {
-      if (finding.line === 0) continue;
-      const line = finding.line - 1;
-      const range = new vscode.Range(line, finding.column, line, finding.column + 80);
-      const diag = new vscode.Diagnostic(
-        range,
-        `[${finding.ruleId}] ${finding.message}`,
-        vscode.DiagnosticSeverity.Warning
-      );
-      diag.source = 'RefactorSense';
-      diag.code = finding.ruleId;
-      diags.push(diag);
-    }
+  for (const finding of gate.results) {
+    if (finding.line === 0) continue;
+    const line = finding.line - 1;
+    const range = new vscode.Range(line, finding.column, line, finding.column + 80);
+    const diag = new vscode.Diagnostic(
+      range,
+      `[${finding.ruleId}] ${finding.message}`,
+      vscode.DiagnosticSeverity.Warning
+    );
+    diag.source = 'RefactorSense';
+    diag.code = finding.ruleId;
+    diags.push(diag);
   }
 
   diagnosticCollection.set(uri, diags);

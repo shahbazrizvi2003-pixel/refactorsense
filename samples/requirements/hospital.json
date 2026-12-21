@@ -1,0 +1,113 @@
+{
+  "name": "Hospital Management System",
+  "description": "Demonstration project for requirement-driven static validation.",
+  "problemStatement": "Prevent invalid admissions, appointment conflicts and incorrect billing.",
+  "actors": [
+    {
+      "id": "ACT-01",
+      "name": "Receptionist",
+      "description": "Manages admissions and appointments"
+    },
+    {
+      "id": "ACT-02",
+      "name": "Doctor",
+      "description": "Authorizes discharge"
+    }
+  ],
+  "modules": [
+    {
+      "id": "MOD-01",
+      "name": "Patient admission",
+      "description": "Patient admission workflow"
+    },
+    {
+      "id": "MOD-02",
+      "name": "Appointment booking",
+      "description": "Appointment booking workflow"
+    },
+    {
+      "id": "MOD-03",
+      "name": "Patient discharge",
+      "description": "Patient discharge workflow"
+    },
+    {
+      "id": "MOD-04",
+      "name": "Billing",
+      "description": "Billing workflow"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "REQ-01",
+      "moduleId": "MOD-01",
+      "kind": "userStory",
+      "text": "As a receptionist I want to admit patients"
+    },
+    {
+      "id": "REQ-02",
+      "moduleId": "MOD-01",
+      "kind": "businessRule",
+      "text": "Maximum capacity is 50 beds"
+    },
+    {
+      "id": "REQ-03",
+      "moduleId": "MOD-01",
+      "kind": "acceptanceCriterion",
+      "text": "Reject duplicate active admissions"
+    },
+    {
+      "id": "REQ-04",
+      "moduleId": "MOD-01",
+      "kind": "precondition",
+      "text": "Patient identifier is present"
+    },
+    {
+      "id": "REQ-05",
+      "moduleId": "MOD-01",
+      "kind": "postcondition",
+      "text": "Successful admission records the patient"
+    },
+    {
+      "id": "REQ-06",
+      "moduleId": "MOD-02",
+      "kind": "useCase",
+      "text": "Book a patient appointment"
+    },
+    {
+      "id": "REQ-07",
+      "moduleId": "MOD-02",
+      "kind": "acceptanceCriterion",
+      "text": "Reject duplicate appointment bookings"
+    },
+    {
+      "id": "REQ-08",
+      "moduleId": "MOD-02",
+      "kind": "alternativeFlow",
+      "text": "Reject unavailable time slots"
+    },
+    {
+      "id": "REQ-09",
+      "moduleId": "MOD-03",
+      "kind": "businessRule",
+      "text": "Only admitted patients may be discharged"
+    },
+    {
+      "id": "REQ-10",
+      "moduleId": "MOD-03",
+      "kind": "mainFlow",
+      "text": "Release the occupied bed after authorized discharge"
+    },
+    {
+      "id": "REQ-11",
+      "moduleId": "MOD-04",
+      "kind": "constraint",
+      "text": "Total must not be negative"
+    },
+    {
+      "id": "REQ-12",
+      "moduleId": "MOD-04",
+      "kind": "nonFunctional",
+      "text": "Billing errors must be reported clearly"
+    }
+  ]
+}

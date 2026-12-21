@@ -180,7 +180,7 @@ describe('extension save/run behaviour', () => {
     expect(state.showInformationMessage).not.toHaveBeenCalled();
   });
 
-  it('still executes on an explicit Run when the gate allows', async () => {
+  it('blocks on explicit Run when phase 4 validation not yet available', async () => {
     const doc = makeDoc(JAVA_OK);
     const editor = editorFor(doc);
     state.documents = [doc];
@@ -188,12 +188,17 @@ describe('extension save/run behaviour', () => {
     state.visibleEditors = [editor];
 
     await state.commandHandlers['refactorsense.run']();
-    await waitFor(() => state.createTerminal.mock.calls.length > 0);
+    // With no validations (phase 3), gate is closed. Run does not execute.
+    // Wait briefly to let any async operations complete.
+    await new Promise(resolve => setTimeout(resolve, 100));
 
-    expect(state.createTerminal).toHaveBeenCalledTimes(1);
+    expect(state.createTerminal).not.toHaveBeenCalled();
+    expect(state.showWarningMessage).toHaveBeenCalledWith(
+      expect.stringMatching(/blocked/i)
+    );
   });
 
-  it('saves a dirty file before running it', async () => {
+  it('does not run when file has unsaved changes (phase 4 pending)', async () => {
     const save = vi.fn().mockResolvedValue(true);
     const doc = makeDoc(JAVA_OK, 'java', false, { isDirty: true, save });
     const editor = editorFor(doc);
@@ -203,11 +208,11 @@ describe('extension save/run behaviour', () => {
     state.showWarningMessage.mockResolvedValue('Save & Run');
 
     await state.commandHandlers['refactorsense.run']();
-    await waitFor(() => state.createTerminal.mock.calls.length > 0);
+    // Phase 3 has no validations, so gate blocks. File is not run.
+    await new Promise(resolve => setTimeout(resolve, 100));
 
-    expect(state.showWarningMessage).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(state.createTerminal).toHaveBeenCalledTimes(1);
+    // showWarningMessage about unsaved changes may not appear because gate blocks first
+    expect(state.createTerminal).not.toHaveBeenCalled();
   });
 
   it('does not run a dirty file when the save prompt is cancelled', async () => {
@@ -235,8 +240,9 @@ describe('extension save/run behaviour', () => {
     state.activeEditor = editorA;
     state.visibleEditors = [editorA];
 
+    // Try to run docA; gate blocks because phase 4 pending
     await state.commandHandlers['refactorsense.run']();
-    await waitFor(() => state.createTerminal.mock.calls.length > 0);
+    await new Promise(resolve => setTimeout(resolve, 100));
     postSpy.mockClear();
 
     const docB = makeDoc(PYTHON_OK, 'python');

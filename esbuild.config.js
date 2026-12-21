@@ -1,4 +1,14 @@
 const esbuild = require('esbuild');
+const { execSync } = require('node:child_process');
+const { randomBytes } = require('node:crypto');
+const pkg = require('./package.json');
+
+// Unique per build: version + UTC timestamp + git short hash + random nonce.
+// Shown in the activation log and the sidebar footer so a stale install is obvious.
+let git = 'nogit';
+try { git = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { /* not a git checkout */ }
+const stamp = `${pkg.version}+${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)}.${git}.${randomBytes(2).toString('hex')}`;
+
 
 esbuild.build({
   entryPoints: ['src/extension.ts'],
@@ -18,5 +28,6 @@ esbuild.build({
   },
   define: {
     'import.meta.url': '__importMetaUrl',
+    __BUILD_STAMP__: JSON.stringify(stamp),
   },
 }).catch(() => process.exit(1));
