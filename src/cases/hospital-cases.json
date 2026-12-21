@@ -1,0 +1,140 @@
+{
+  "totalRequirements": 12,
+  "coveredRequirements": 12,
+  "uncoveredRequirements": [],
+  "coveragePercentage": 100,
+  "cases": [
+    {
+      "id": "CASE-1",
+      "requirementId": "REQ-01",
+      "moduleId": "MOD-01",
+      "title": "Admit patients",
+      "condition": "unsupported",
+      "expectedEvidence": "unsupported",
+      "status": "unverified",
+      "validationType": "unsupported",
+      "supportedValidation": false
+    },
+    {
+      "id": "CASE-2",
+      "requirementId": "REQ-02",
+      "moduleId": "MOD-01",
+      "title": "Maximum capacity is 50 beds",
+      "condition": "count <= 50",
+      "expectedEvidence": "boundary_checks",
+      "status": "unverified",
+      "validationType": "numeric_guard",
+      "supportedValidation": true
+    },
+    {
+      "id": "CASE-3",
+      "requirementId": "REQ-03",
+      "moduleId": "MOD-01",
+      "title": "Reject duplicate active admissions",
+      "condition": "set.contains(id)",
+      "expectedEvidence": "duplicate_detection",
+      "status": "unverified",
+      "validationType": "method_call",
+      "supportedValidation": true
+    },
+    {
+      "id": "CASE-4",
+      "requirementId": "REQ-04",
+      "moduleId": "MOD-01",
+      "title": "Patient identifier is present",
+      "condition": "obj != null",
+      "expectedEvidence": "null_guard",
+      "status": "unverified",
+      "validationType": "null_guard",
+      "supportedValidation": true
+    },
+    {
+      "id": "CASE-5",
+      "requirementId": "REQ-05",
+      "moduleId": "MOD-01",
+      "title": "Successful admission records the patient",
+      "condition": "unsupported",
+      "expectedEvidence": "unsupported",
+      "status": "unverified",
+      "validationType": "unsupported",
+      "supportedValidation": false
+    },
+    {
+      "id": "CASE-6",
+      "requirementId": "REQ-06",
+      "moduleId": "MOD-02",
+      "title": "Book a patient appointment",
+      "condition": "unsupported",
+      "expectedEvidence": "unsupported",
+      "status": "unverified",
+      "validationType": "unsupported",
+      "supportedValidation": false
+    },
+    {
+      "id": "CASE-7",
+      "requirementId": "REQ-07",
+      "moduleId": "MOD-02",
+      "title": "Reject duplicate appointment bookings",
+      "condition": "set.contains(id)",
+      "expectedEvidence": "duplicate_detection",
+      "status": "unverified",
+      "validationType": "method_call",
+      "supportedValidation": true
+    },
+    {
+      "id": "CASE-8",
+      "requirementId": "REQ-08",
+      "moduleId": "MOD-02",
+      "title": "Reject unavailable time slots",
+      "condition": "unsupported",
+      "expectedEvidence": "unsupported",
+      "status": "unverified",
+      "validationType": "unsupported",
+      "supportedValidation": false
+    },
+    {
+      "id": "CASE-9",
+      "requirementId": "REQ-09",
+      "moduleId": "MOD-03",
+      "title": "Only admitted patients may be discharged",
+      "condition": "unsupported",
+      "expectedEvidence": "unsupported",
+      "status": "unverified",
+      "validationType": "unsupported",
+      "supportedValidation": false
+    },
+    {
+      "id": "CASE-10",
+      "requirementId": "REQ-10",
+      "moduleId": "MOD-03",
+      "title": "Release the occupied bed after authorized discharge",
+      "condition": "unsupported",
+      "expectedEvidence": "unsupported",
+      "status": "unverified",
+      "validationType": "unsupported",
+      "supportedValidation": false
+    },
+    {
+      "id": "CASE-11",
+      "requirementId": "REQ-11",
+      "moduleId": "MOD-04",
+      "title": "Total must not be negative",
+      "condition": "value > 0",
+      "expectedEvidence": "boundary_checks",
+      "status": "unverified",
+      "validationType": "numeric_guard",
+      "supportedValidation": true
+    },
+    {
+      "id": "CASE-12",
+      "requirementId": "REQ-12",
+      "moduleId": "MOD-04",
+      "title": "Billing errors must be reported clearly",
+      "condition": "unsupported",
+      "expectedEvidence": "unsupported",
+      "status": "unverified",
+      "validationType": "unsupported",
+      "supportedValidation": false
+    }
+  ]
+}
