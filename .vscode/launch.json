@@ -1,19 +1,39 @@
 {
   "version": "0.2.0",
   "configurations": [
-    
     {
       "name": "Run Extension",
       "type": "extensionHost",
       "request": "launch",
       "args": [
-        "--extensionDevelopmentPath=${workspaceFolder}",
-        "${workspaceFolder}/test/fixtures"
+        "--extensionDevelopmentPath=${workspaceFolder}"
       ],
-      "outFiles": ["${workspaceFolder}/dist/**/*.js"],
+      "outFiles": [
+        "${workspaceFolder}/dist/**/*.js"
+      ],
       "preLaunchTask": "npm: build",
       "sourceMaps": true,
-      "smartStep": true
+      "smartStep": true,
+      "stopOnEntry": false,
+      "console": "integratedTerminal",
+      "trace": "verbose"
+    },
+    {
+      "name": "Debug Extension Tests",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}",
+        "--extensionTestsPath=${workspaceFolder}/dist/test",
+        "${workspaceFolder}/test/fixtures"
+      ],
+      "outFiles": [
+        "${workspaceFolder}/dist/**/*.js"
+      ],
+      "preLaunchTask": "npm: build",
+      "sourceMaps": true,
+      "smartStep": true,
+      "console": "integratedTerminal"
     }
   ]
 }
