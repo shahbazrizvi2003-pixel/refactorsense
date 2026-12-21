@@ -1,7 +1,14 @@
-import type { RuleResult } from '../rules/rule';
-
 export interface ParseError {
   line: number;
+  message: string;
+}
+
+export interface Finding {
+  sourceVersion?: number;
+  status?: 'passed' | 'failed' | 'unverified';
+  ruleId: string;
+  line: number;
+  column: number;
   message: string;
 }
 
@@ -11,7 +18,7 @@ export interface GateResult {
   totalCount: number;
   minPass: number;
   parseError?: ParseError;
-  results: RuleResult[];
+  results: Finding[];
 }
 
 /**
@@ -21,7 +28,7 @@ export interface GateResult {
  * Rules run before this function; this is pure arithmetic over their outputs.
  */
 export function runGate(
-  results: RuleResult[],
+  results: Finding[],
   minPass: number,
   parseError?: ParseError
 ): GateResult {
@@ -29,15 +36,16 @@ export function runGate(
     return {
       allowed: false,
       passedCount: 0,
-      totalCount: results.length,
+      totalCount: 0,
       minPass,
       parseError,
       results,
     };
   }
 
-  const passedCount = results.filter(r => r.passed).length;
-  const allowed = passedCount >= minPass;
+  // Require distinct passed cases; missing evidence never opens the gate.
+  const passedCount = new Set(results.filter(r => r.status === 'passed').map(r => r.ruleId)).size;
+  const allowed = passedCount >= Math.max(2, minPass);
 
   return {
     allowed,
