@@ -1,139 +1,286 @@
-# Design Decisions — RefactorSense
+# Design Decisions: RefactorSense v2.1.7
 
-Record every significant design decision here. Include the date, the decision, the alternatives
-considered, and the reason. This is the reference when someone asks "why does it work this way?"
+## 1. Requirement-Driven Validation Over Static Rules
 
----
+**Decision**: Generate test cases from requirements instead of shipping built-in rules.
 
-## Phase 0 baseline — known bugs recorded (hardening start)
+**Rationale**:
+- **v1.x shipped 18 hard-coded rules** (string concat in loops, nesting depth, etc.)
+- Rules are domain-agnostic and don't directly connect to business logic
+- v2.x shifts to **requirement-driven**: requirements define what matters, cases define how to test
+- Enables domain-specific validation (Hospital, Inventory) without code changes
 
-**Date:** 2026-12-10
+**Trade-off**: 
+- Requires requirements file and AI generation setup (more work upfront)
+- Gains flexibility and requirement traceability (long-term value)
 
-The following false positives and gaps were confirmed and recorded in the baseline snapshot
-before Phase 1 begins. Each has a task reference.
-
-| Bug | Symptom | Task |
-|-----|---------|------|
-| RS-P02 too broad | flags Set.contains() and String.contains() | 1.5 |
-| RS-Q05 too broad | flags switch case literals, int x = 3, 500.0 in constants | 1.10 |
-| PY-Q05 too broad | fires on nearly every Python file (0, 1 not handled for all literal types) | 1.10 |
-| RS-P01 / RS-P03 file-wide scope | same variable name in two methods causes cross-method false positives | 1.6 |
-| RS-P03 misses ++ / -- | Integer c; c++ not flagged | 1.7 |
-| Python syntax errors not blocked | extension logs "Syntax: OK" for Python regardless | 1.1 |
-| Python disabledRules ignored | Python loop does not check disabledRules | 1.2 |
-| PY-P01 category wrong | labelled "quality" instead of "performance" | 1.3 |
-| RS-Q04 wildcard imports flagged | import java.util.* reported as "Unused import: util" | 1.4 |
+**Impact**: Core architecture changed from rules registry to requirements + cases catalogue.
 
 ---
 
-## Parser shared runtime (Milestone 2)
+## 2. Conservative Evidence Classification
 
-**Decision:** A single `Parser.init()` call is shared by Java and Python via `src/parser/runtime.ts`.
+**Decision**: Only classify PASSED when evidence is established; default to UNVERIFIED when unsure.
 
-**Reason:** The Emscripten bootstrap (`Parser.init`) must only run once per Node process. Calling
-it twice causes "already initialized" errors. Extracting it to a shared module ensures both
-language parsers initialise correctly regardless of which runs first.
+**Rationale**:
+- **PASSED**: Guard found, pattern matches allowed condition
+- **FAILED**: Guard found, contradicts allowed condition
+- **UNVERIFIED**: Pattern not found, unsupported, or ambiguous
+- Never fake a pass; never force failure without proof
+- Prevents false positives (incorrect acceptance) and false negatives misreported as failure
 
-**Alternative considered:** Separate init per language. Rejected because it fails at runtime.
+**Example**:
+```java
+// Code
+if (patientId == null) throw new IllegalArgumentException(...);
 
----
+// Case: patientId != null
+// Result: PASSED (guard matches allowed condition)
 
-## Heuristic rules prefer false negatives (all rules)
+// If instead code had no guard:
+// Result: UNVERIFIED (we don't know if it's correct or wrong)
+```
 
-**Decision:** Every heuristic rule (RS-P01, RS-P02, RS-P03, PY-P01) must prefer a false negative
-over a false positive. If the receiver type or variable type is unknown or cannot be resolved from
-the AST alone, the rule skips the finding rather than flagging it.
-
-**Reason:** A false positive (flagging correct code) damages trust in the tool immediately and
-visibly. A false negative (missing a real violation) is less harmful — the code still runs but
-one pattern was not caught. For a demo and report this tradeoff is explicit and documented.
-
----
-
-## Post-audit fixes (2026-12-13)
-
-**Save is analysis-only.** `onDidSaveTextDocument` refreshes the panel, diagnostics
-and status bar, but never calls the runner. Before this, save (including save-on-close
-and auto-save) executed the program, so closing a file and pressing Run still ran the
-old file. Execution now happens only through `RefactorSense: Run` or
-`RefactorSense: Open File and Run`. Alternative considered: an `autoRunOnSave`
-setting. Rejected because the demo contract is that the gate runs before execution,
-not on every save.
-
-**Run target comes from visible editors.** `pickRunTarget(activeEditor, lastUri,
-visibleEditors)` returns an editor only if its document is currently visible. The
-extension remembers a URI string, not an editor object, so a closed tab can never be
-used. Alternative considered: keep the last `TextEditor` and check `doc.isClosed`.
-Rejected because a closed editor can be disposed or reused by the editor host.
-
-**Cancelling Open & Run resets the panel.** The webview shows "Opening file…" as soon
-as the button is pressed. Every "busy" state must have a terminal state, so a cancelled
-dialog posts `idle` instead of leaving the panel spinning.
-
-**Python function length has its own setting.** `maxMethodLines` stays Java-only
-(RS-Q02) and `maxFunctionLines` is Python-only (PY-Q02). Sharing one setting made the
-UI description misleading and left Python stuck at the default 30.
-
-**RS-Q07 counts only real branches.** `default:` is not a branch and a nested or
-anonymous class is measured separately from its enclosing method. **PY-Q07** counts
-`match`/`case` arms but not `with`, and nested functions are measured on their own.
-
-**RS-Q05 treats declared constants as named values.** Java `final` fields,
-`static final` fields and interface/annotation constants are exempt. **PY-Q05**
-exempts ALL_CAPS assignments at module and class level.
-
-**Click-to-jump uses the analysed file.** The panel remembers the URI of the file the
-findings belong to; `activeTextEditor` is undefined while the webview has focus.
-
-**Webview context retention is a provider option.** `retainContextWhenHidden` belongs
-in `registerWebviewViewProvider` options, not in the `contributes.views` entry, where
-VS Code ignores it.
-
-**One reusable run terminal.** Each run disposes the previous RefactorSense terminal
-and creates a fresh one, so output from an earlier run cannot be mistaken for the
-current run's output.
+**Impact**: Gate requires at least 2 distinct PASSED cases; UNVERIFIED cases don't block but also don't allow.
 
 ---
 
-## Demo-reliability fixes (second pass, 2026-12-13)
+## 3. File-Level, Cursor-Independent Validation
 
-**Run saves a dirty buffer first.** The gate analyses `doc.getText()` (the editor
-buffer) while the runner executes the file on disk. When the buffer was dirty those
-were different programs, so Run now shows a modal "Save & Run" prompt and saves
-before analysing and executing. Unsaved (`untitled`) files are refused. Alternative
-considered: analyse the on-disk text instead of the buffer. Rejected because the user
-expects findings for what they are typing, not for the previous save.
+**Decision**: Validate the entire file from any cursor position (or no cursor).
 
-**Programs run in the file's folder.** The run terminal is created with
-`cwd = dirname(file)` and the command uses the file name only. Before this, a Python
-demo that writes `grades_clean.txt` created it in the workspace root. Running from
-the file's folder matches `cd folder && python app.py`, which is what users expect.
+**Rationale**:
+- **v1.x tracked cursor position** to find which class/method to validate
+- **v2.x extracts all classes, functions, and their context** at file parse time
+- Avoids cursor dependency bugs (validation changing when you move cursor)
+- Enables batch/script validation without cursor
+- More reliable for workspace coordination (multiple files)
 
-**Background saves update diagnostics only.** A save event for a document that is
-not the panel's target is analysed just enough to refresh its Problems markers. It
-never posts to the panel, so an auto-save in file B cannot replace the results the
-user is reading for file A.
+**Trade-off**:
+- Cannot use cursor to disambiguate (e.g., if two methods have same name)
+- Validation is "best-effort" when ambiguity exists; documented in findings
 
-**Busy Run is visible.** While a parse is in flight, a second Run/Open & Run shows
-"RefactorSense is already analysing a file". It is no longer silently dropped.
-Background saves stay quiet when busy instead of interrupting.
-
-**RS-Q01 ignores else-if chains and resets per body.** An `else if` is represented
-as a nested `if_statement`, but it continues the same chain. `else if` therefore adds
-no depth. Method, constructor and lambda bodies reset the counter to zero, so a method
-inside an anonymous class declared in a loop is not penalised for the loop outside it.
-
-**Generated artefacts are ignored, not shipped.** `.gitignore` now covers
-`grades_clean.txt`, `test-output.txt` and `refactorsense-all-files/` (`.vscodeignore`
-already excluded them from the VSIX).
+**Impact**: 
+- **test/validation/phase05c2-cursor-independence.test.ts** verifies this
+- Coordinate.ts and sidebar ignore cursor; only focus on file content
 
 ---
 
-## Python in scope (after initial POC confirmation)
+## 4. Local Ollama, No Cloud Dependency
 
-**Decision:** Python support was added after the initial Java POC was confirmed working in Kiro.
-The PRD was updated. 8 Python rules mirror the Java rules where applicable.
+**Decision**: Use local Ollama qwen2.5-coder:7b for case generation.
 
-**Rule PY-P02 (contains in loop) not implemented:** Python has no List/Set type distinction at the
-AST level without type resolution, so the rule cannot be made precise enough. PY-P01 covers the
-performance-in-loop category for Python.
+**Rationale**:
+- Data privacy: requirements and code stay local
+- Offline: once model is pulled, works without internet
+- Deterministic control: same requirements, same environment
+- Cost: no API calls or subscriptions
+- Flexibility: can swap model if needed (future)
+
+**Setup Requirement**: 
+```bash
+ollama pull qwen2.5-coder:7b
+ollama serve  # or already running
+```
+
+**Nondeterminism Acknowledged**: 
+- Same requirements may generate slightly different cases on rerun
+- Fingerprinting ensures cases stay tied to requirements
+- Not an issue for validation; accepted for MVP
+
+**Impact**: docs/DEMO_SCRIPT.md includes Ollama setup step.
+
+---
+
+## 5. Fingerprint-Based Staleness Detection
+
+**Decision**: Store requirement content hash in both requirements.json and cases.json.
+
+**Rationale**:
+- Requirements change → cases become invalid
+- Hash mismatch detected on cases load
+- Prevents validation against stale test cases
+- Simple, deterministic check
+- Alternative: auto-regenerate (too aggressive if requirements partially match)
+
+**Flow**:
+1. Import requirements → compute hash → store in .refactorsense/requirements.json
+2. Generate cases → store same hash in .refactorsense/cases.json
+3. Load cases → compare hashes
+4. If mismatch → reject cases, suggest regenerate
+
+**Impact**: Sidebar warns of hash mismatch; `refactorsense.test.ts` covers this.
+
+---
+
+## 6. Minimum 2 Distinct PASSED Cases for Gate
+
+**Decision**: Require at least 2 unique PASSED cases (not duplicates or related cases) to allow Run.
+
+**Rationale**:
+- **1 pass = lucky**: One case passing doesn't establish pattern confidence
+- **2 passes = coverage**: Two independent cases increase confidence
+- **Distinct**: Counted once per case ID; multiple findings of same case count as 1
+- **Minimum**: Configurable via `minPassCount` setting (default: 2)
+
+**Example**:
+```
+Case 1 (REQ-01, null check): PASSED
+Case 2 (REQ-02, age range): UNVERIFIED
+Case 3 (REQ-03, capacity): PASSED
+Distinct PASSED count: 2 → Run allowed
+```
+
+**Edge Case**: If only 1 requirement exists, 1 PASSED might be acceptable (not yet enforced).
+
+**Impact**: docs/PRD.md / gate.ts / coordinator.ts enforce this logic.
+
+---
+
+## 7. Bounded Python Contracts (Phase 05)
+
+**Decision**: Support specific, proven Python patterns; don't attempt arbitrary constraint solving.
+
+**Patterns Supported**:
+- **Null/blank**: `x != null && !x.trim().isEmpty()` (Java); `x is not None and x.strip()` (Python)
+- **Numeric ranges**: `x >= 0 && x <= 100` with whole-number type checks
+- **Boolean membership**: `item in collection` / `item not in collection`
+- **Approval checks**: `doctor.hasApprovedDischarge()` → matches requirement keywords
+- **State updates**: Assistant-validated (e.g., admission removed, bed count decremented)
+
+**Not Supported**:
+- Arbitrary formulas (e.g., `x * 2 + y < 100`)
+- Cross-method contracts
+- Loop invariants
+- Complex type hierarchies
+- Full symbolic execution
+
+**Rationale**: Bounded patterns are provable via AST; arbitrary constraints require SMT solvers.
+
+**Reference**: **src/validation/python-contracts.ts** implements this.
+
+---
+
+## 8. Narrower Java Support Than Python
+
+**Decision**: Java validation starts with simpler patterns; Python has richer contract support.
+
+**Java (Current)**:
+- Numeric comparisons (parameters only, not fields)
+- Null checks
+- Direct rejection guards (`if (...) throw`)
+
+**Java (Future, Phase 06)**:
+- Instance fields (not just parameters)
+- Collections and membership
+- Enum checks
+- Exception types
+
+**Why Asymmetry?**:
+- Python tree-sitter and AST are more stable and detailed
+- Java has more syntax edge cases and type complexity
+- Phase 05 focused on Python; Phase 06 will expand Java
+
+**Impact**: Hospital and Inventory samples are Python-first; Java has HospitalAdmissionSystem sample only.
+
+---
+
+## 9. No Automatic Code Fixes or Refactoring
+
+**Decision**: Validation only; not code transformation.
+
+**Rationale**:
+- Scope: static validation, not IDE refactoring
+- Safety: transformations require full semantic understanding (beyond scope)
+- Developer agency: show what's wrong, let developer fix it
+- Future: may add "refactoring suggestion" hints (not automatic)
+
+**Impact**: UI shows findings and line numbers; developer edits code.
+
+---
+
+## 10. Requirement Traceability Over Generic Rules
+
+**Decision**: Every case links to specific requirement and module; no unattached validations.
+
+**Rationale**:
+- Cases generated from requirements, not from code
+- Each case has `requirementId`, `moduleId`, title, and condition
+- Traceability enables requirement coverage reports
+- No "magic" validations; everything is requirement-derived
+
+**Example**:
+```json
+{
+  "id": "CASE-01",
+  "requirementId": "REQ-02",
+  "moduleId": "MOD-01",
+  "title": "Maximum capacity is 50 beds",
+  "condition": "currentAdmissions < 50",
+  "status": "unverified",
+  "validationType": "numeric_guard",
+  "supportedValidation": true
+}
+```
+
+**Impact**: Sidebar groups by module; requirements doc links to validation results.
+
+---
+
+## 11. Gate Is Separate from Analysis
+
+**Decision**: Validation engine (evidence.ts) and gate logic (gate.ts) are independent.
+
+**Rationale**:
+- **Validation**: "What is the evidence?" (PASSED/FAILED/UNVERIFIED)
+- **Gate**: "Is there enough evidence?" (threshold check)
+- Separation allows tweaking threshold without changing analysis
+- Coordinator orchestrates both
+
+**Flow**:
+1. Evidence engine → array of Findings
+2. Coordinator counts distinct PASSED
+3. Gate evaluates: passed_count ≥ minPassCount?
+4. If true → allow Run; else → block
+
+**Impact**: Can change `minPassCount` in settings without code modification.
+
+---
+
+## 12. Markdown Requirements Files (Future)
+
+**Decision**: Support `.md` files for requirements, in addition to `.json`.
+
+**Rationale**:
+- Developers often write requirements in Markdown
+- Can parse heading structure and prose
+- More readable than JSON for non-technical reviewers
+- Current: JSON only; Markdown support planned
+
+**Impact**: **src/requirements/parser.ts** will extend to Markdown.
+
+---
+
+## Historical Decisions (v1.x, Preserved for Reference)
+
+### v1 → v2: From Rules Registry to Requirement-Driven
+- Shipped 18 hard-coded rules → now requirement-driven cases
+- Settings controlled rule thresholds → now case generation controls
+
+### v1: Tree-sitter Over RegEx
+- AST-based analysis over regex patterns
+- Preserved and improved in v2
+
+---
+
+## Outstanding Design Decisions (Phase 06+)
+
+1. **Java Pattern Expansion**: Which patterns to add first? Collections? Enums? Exceptions?
+2. **New Domains**: Hospital and Inventory as templates; how to onboard new ones?
+3. **AI Model Swapping**: Support multiple models (not just qwen2.5-coder:7b)?
+4. **Refactoring Hints**: Auto-suggest fixes or leave to developer?
+5. **Cross-Method Contracts**: Support method call validation or keep file-local?
+
+---
+
+**Last Updated**: 2026-12 (v2.1.7, commit 33c25c1)
