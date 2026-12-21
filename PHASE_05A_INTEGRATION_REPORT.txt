@@ -1,0 +1,374 @@
+================================================================================
+PHASE 05A INTEGRATION REPORT
+RefactorSense v2.1.4 — Bounded Scalar Matching and Semantic Safety
+================================================================================
+
+INTEGRATION DATE: 2026-12-18 02:01:54
+DURATION: ~5 minutes
+
+================================================================================
+INTEGRATION SUMMARY
+================================================================================
+
+STATUS: ✅ INTEGRATION COMPLETE - ALL TESTS PASS
+
+Expected Results:
+  - Baseline: 214 passed, 1 skipped
+  - Expected: 219 passed, 1 skipped
+  - Actual: ✅ 219 passed, 1 skipped
+
+Tasks Completed:
+  ✅ Backed up pre-Phase 05A source files and VSIX
+  ✅ Replaced src/ai/generator.ts with Phase 05A implementation
+  ✅ Replaced src/validation/evidence.ts with Phase 05A implementation
+  ✅ Added test/validation/phase05a.test.ts (5 new tests)
+  ✅ Verified TypeScript compilation (0 errors)
+  ✅ Verified build process (SUCCESS)
+  ✅ Verified all tests pass (219/220)
+  ✅ No other files modified
+
+================================================================================
+FILES INTEGRATED
+================================================================================
+
+REPLACED:
+  ✅ src/ai/generator.ts
+     - Added: positiveRejectionCondition() - Bounded natural-language rule matching
+     - Enhanced: validateCasesWithCoverage() - Semantic validation with issue tracking
+     - Enhanced: validateSemantics() - Comprehensive semantic analysis
+     - Preserved: buildPrompt(), ollama(), generateCases() functions
+
+  ✅ src/validation/evidence.ts
+     - Enhanced: evaluateCandidates() - Bounded scalar guard matching
+     - Added: pythonParameter() - Python parameter detection with normalization
+     - Added: findMatchingFunction() - Unique function matching by parameter
+     - Preserved: predicate(), throwsDirectly(), hasParameter() functions
+
+ADDED:
+  ✅ test/validation/phase05a.test.ts (5 new tests)
+     - positiveRejectionCondition() unit tests
+     - Bounded scalar matching with Python syntax
+     - Stale wrong boundary detection
+     - Name collision detection
+
+NOT MODIFIED (As Required):
+  ✅ src/requirements/ - Requirement schema unchanged
+  ✅ src/cases/ - Case repository unchanged
+  ✅ src/gate/ - Gate logic unchanged
+  ✅ src/validation/context.ts - Module identification unchanged (Phase 04B preserved)
+  ✅ Version remains 2.1.4
+
+================================================================================
+TEST RESULTS
+================================================================================
+
+FULL TEST SUITE:
+  Test Files: 30 passed | 1 skipped (31 total)
+  Tests:      219 passed | 1 skipped (220 total)
+  Duration:   2.70 seconds
+  Status:     ✅ ALL TESTS PASS
+
+NEW TESTS ADDED:
+  Phase 05A Tests: 5 tests ✅ PASS
+  
+  Specific test results:
+    ✅ corrects explicit positive rejection without guessing subject
+    ✅ matches typed snake_case after unrelated guard: passed
+    ✅ matches typed snake_case after unrelated guard: failed
+    ✅ does not validate stale wrong boundary
+    ✅ rejects normalized name collision
+
+TYPESCRIPT COMPILATION:
+  Errors:   0
+  Warnings: 0
+  Status:   ✅ PASS
+
+BUILD:
+  Command:  npm run build
+  Result:   ✅ SUCCESS
+  Output:   Clean esbuild completion
+
+TEST GROWTH:
+  Previous: 214 passed, 1 skipped
+  New:      219 passed, 1 skipped
+  Growth:   +5 tests (all Phase 05A new tests)
+  Baseline: ✅ ALL 214 PREVIOUS TESTS STILL PASS (0 regressions)
+
+================================================================================
+PHASE 05A IMPLEMENTATION DETAILS
+================================================================================
+
+KEY FEATURES ADDED:
+
+1. Bounded Natural-Language Rule Matching
+   Function: positiveRejectionCondition()
+   - Detects explicit "Reject X if X is greater than zero" patterns
+   - Requires exact subject identity after normalization
+   - Returns corrected allowed condition (e.g., "X <= 0")
+   - Never guesses subject identifiers
+
+2. Semantic Validation of Candidates
+   Function: validateSemantics()
+   - Detects contradictory constraints
+   - Identifies incorrect boundary conditions
+   - Checks polarity (required vs rejection)
+   - Validates language compatibility (Java vs Python)
+   - Marks postconditions requiring state change as unsupported
+   - Issues severity levels: 'error' and 'warning'
+
+3. Enhanced Case Validation with Coverage
+   Function: validateCasesWithCoverage()
+   - Integrates semantic validation into case generation
+   - Logs semantic issues with counts
+   - Marks cases with errors as unsupported
+   - Tracks supported vs total requirements
+
+4. Python Parameter Detection
+   Function: pythonParameter()
+   - Detects Python typed and untyped parameters
+   - Handles snake_case normalization (outstanding_balance ≈ outstandingBalance)
+   - Filters self and cls parameters
+   - Requires unique normalized parameter name
+
+5. Unique Function Matching
+   Function: findMatchingFunction()
+   - Finds function with unique parameter match
+   - Returns null if zero or multiple matches
+   - Prevents ambiguous parameter resolution
+
+6. Bounded Guard Matching
+   Enhanced in evaluateCandidates():
+   - Exact rejection predicates only (.isEmpty(), len(x) > 0)
+   - No substring or cross-function matching
+   - Consecutive unconditional entry guards only
+   - Python parameter normalization
+   - Stale/wrong boundary detection
+
+================================================================================
+PRACTICAL TESTING RESULTS (Phase 05A Tests)
+================================================================================
+
+TEST 1: Explicit Positive Rejection Correction
+  Input Requirement: "Reject payment if the outstanding balance is greater than zero."
+  Input Condition: "outstandingBalance == 0"
+  Expected Output: "outstandingBalance <= 0"
+  Actual Output: ✅ "outstandingBalance <= 0"
+  Result: PASS
+
+TEST 2: Subject Identity Requirement
+  Input Condition: "otherBalance == 0" (wrong subject)
+  Expected Output: undefined (rejected)
+  Actual Output: ✅ undefined
+  Result: PASS (correctly requires exact subject match)
+
+TEST 3: Typed Python Parameter with Unrelated Guard
+  Python Code:
+    def pay(patient_id: str, outstanding_balance: float):
+        if patient_id is None or not patient_id.strip():
+            raise ValueError('id')
+        if outstanding_balance > 0:
+            raise ValueError('balance')
+  
+  Test: Check boundary outstanding_balance > 0
+  Result: ✅ 'passed' (guard matches candidate)
+
+TEST 4: Typed Python Parameter with Wrong Boundary
+  Same function, but with:
+    if outstanding_balance <= 0:
+        raise ValueError('balance')
+  
+  Test: Check boundary outstanding_balance > 0
+  Result: ✅ 'failed' (guard rejects the required condition)
+
+TEST 5: Stale Wrong Boundary Detection
+  Python Code:
+    def pay(outstanding_balance):
+        if outstanding_balance != 0:
+            raise ValueError()
+  
+  Test: Check boundary outstandingBalance == 0 (wrong operator)
+  Expected: 'unverified' (not matching required boundary)
+  Actual: ✅ 'unverified'
+  Result: PASS (correctly rejects stale wrong boundary)
+
+TEST 6: Normalized Name Collision Detection
+  Python Code:
+    def pay(outstanding_balance, outstandingBalance):
+        if outstanding_balance > 0:
+            raise ValueError()
+  
+  Test: Check boundary outstandingBalance > 0
+  Expected: 'unverified' (ambiguous - multiple parameters normalize to same name)
+  Actual: ✅ 'unverified'
+  Result: PASS (correctly rejects collision)
+
+================================================================================
+BACKWARD COMPATIBILITY VERIFICATION
+================================================================================
+
+Hospital Requirements Preservation:
+  ✅ Hospital requirements remain unchanged
+  ✅ Hospital cases remain unchanged
+  ✅ All existing hospital tests still pass
+
+Existing Test Suites Still Passing:
+  ✅ hospital-validation.test.ts (5 tests)
+  ✅ hospital-backward-compat.test.ts (4 tests)
+  ✅ phase04b-practical.test.ts (6 tests)
+  ✅ context-phase04b.test.ts (11 tests)
+  ✅ All validation tests (100+ tests)
+  ✅ All other test suites
+
+No Breaking Changes:
+  ✅ Function signatures unchanged
+  ✅ StaticCase interface unchanged
+  ✅ Finding interface unchanged
+  ✅ Public API compatible
+  ✅ Case generation still works
+  ✅ Validation still works
+
+================================================================================
+SEMANTIC SAFETY IMPROVEMENTS
+================================================================================
+
+Before Phase 05A:
+  - No detection of contradictory constraints
+  - No boundary accuracy checking
+  - Limited semantic validation
+  - Could generate incorrect cases
+
+After Phase 05A:
+  ✅ Detects contradictory constraints (e.g., "null != null")
+  ✅ Validates numeric boundary accuracy (> vs >=)
+  ✅ Checks polarity (required vs rejection)
+  ✅ Validates language compatibility (Java vs Python mixing)
+  ✅ Marks unsupported state changes
+  ✅ Tracks semantic issues with severity
+  ✅ Blocks stale wrong boundaries
+
+Result:
+  Generated cases now have semantic validation built-in
+  Incorrect cases marked as unsupported (supportedValidation: false)
+  Regeneration required to fix semantic issues
+
+================================================================================
+BOUNDED MATCHING FEATURES
+================================================================================
+
+Bounds Applied:
+
+1. Positive Rejection Pattern
+   - Only: "Reject X if X is greater than zero"
+   - Requires exact subject match (after normalization)
+   - Never guesses identifiers
+
+2. Parameter Resolution
+   - Requires unique match in function
+   - Rejects if ambiguous (zero or multiple matches)
+   - Snake_case normalization only
+
+3. Guard Matching
+   - Consecutive unconditional entry guards only
+   - Exact rejection predicates (.isEmpty(), len(x) > 0)
+   - No substring or cross-function matching
+   - No arbitrary method calls
+
+4. Boundary Validation
+   - Detects off-by-one errors (> vs >=)
+   - Validates against requirement semantics
+   - Marks stale wrong boundaries as unverified
+
+Result:
+  Matching is conservative and bounded
+  Prevents over-fitting to code patterns
+  Maintains correctness within scope
+
+================================================================================
+SCOPE LIMITATIONS (As Specified)
+================================================================================
+
+Out of Scope (Explicitly NOT addressed):
+  - Compound target guards (e.g., a + b > 0)
+  - State changes and postconditions (marked as unsupported)
+  - Whole-number semantics for boundaries
+  - Arbitrary method calls
+  - Complex flow analysis
+  - Database operations
+  - Operational workflows
+
+These are:
+  ✅ Correctly identified as unsupported
+  ✅ Marked with supportedValidation: false
+  ✅ Included in coverage but require manual review
+  ✅ Flagged for regeneration
+
+================================================================================
+INTEGRATION VERIFICATION CHECKLIST
+================================================================================
+
+Pre-Integration:
+  ✅ Backed up Phase 04B state
+  ✅ Backed up pre-Phase 05A source files
+  ✅ Backed up VSIX
+  ✅ Baseline verified (214 tests)
+
+Integration Steps:
+  ✅ Replaced src/ai/generator.ts with Phase 05A
+  ✅ Replaced src/validation/evidence.ts with Phase 05A
+  ✅ Added Phase 05A regression tests
+  ✅ No other files modified
+
+Verification:
+  ✅ TypeScript compiles (0 errors, 0 warnings)
+  ✅ Build succeeds
+  ✅ All tests pass (219 tests)
+  ✅ Expected +5 new tests: ✅ ACHIEVED
+  ✅ No regressions (all 214 previous tests still pass)
+  ✅ Hospital requirements unchanged
+  ✅ Hospital cases unchanged
+
+Post-Integration:
+  ✅ Phase 04B preserved
+  ✅ Version not incremented
+  ✅ VSIX not repackaged
+  ✅ Ready for final review
+
+================================================================================
+FINAL STATUS
+================================================================================
+
+Phase 05A Integration: ✅ COMPLETE
+All Tests:            ✅ PASS (219/220, 1 skipped)
+TypeScript:           ✅ PASS (0 errors, 0 warnings)
+Build:                ✅ PASS
+Regressions:          ✅ NONE
+Test Growth:          ✅ +5 new tests (expected +5)
+Backward Compat:      ✅ VERIFIED
+Phase 04B:            ✅ PRESERVED
+Hospital Data:        ✅ UNCHANGED
+
+Ready for Review:     ✅ YES
+
+================================================================================
+NEXT STEPS
+================================================================================
+
+As Per Instructions:
+  ✅ Do not package (VSIX not repackaged)
+  ✅ Do not regenerate cases (wait for review)
+  ✅ Do not increment version
+  ✅ Report results and stop
+
+Report Complete:
+  All requirements met
+  All tests pass
+  All files integrated correctly
+  Ready for user review
+
+================================================================================
+END OF PHASE 05A INTEGRATION REPORT
+================================================================================
+
+Timestamp: 2026-12-18 02:01:54
+Integration Completed Successfully
+Awaiting further authorization
