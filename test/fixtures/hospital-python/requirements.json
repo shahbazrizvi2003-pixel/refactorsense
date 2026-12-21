@@ -1,0 +1,190 @@
+{
+  "name": "Hospital Management System",
+  "description": "Fresh requirements for a requirement-driven validation demonstration. These are simplified demonstration business policies, not production specifications.",
+  "problemStatement": "Prevent invalid admissions, appointment bookings, discharges and billing transactions.",
+  "actors": [
+    {
+      "id": "ACT-01",
+      "name": "Receptionist",
+      "description": "Receptionist operates the system within assigned responsibilities."
+    },
+    {
+      "id": "ACT-02",
+      "name": "Doctor",
+      "description": "Doctor operates the system within assigned responsibilities."
+    },
+    {
+      "id": "ACT-03",
+      "name": "Billing officer",
+      "description": "Billing officer operates the system within assigned responsibilities."
+    }
+  ],
+  "modules": [
+    {
+      "id": "MOD-ADMISSION",
+      "name": "Patient Admission",
+      "description": "Patient Admission business rules and outcomes."
+    },
+    {
+      "id": "MOD-APPOINTMENT",
+      "name": "Appointment Booking",
+      "description": "Appointment Booking business rules and outcomes."
+    },
+    {
+      "id": "MOD-DISCHARGE",
+      "name": "Patient Discharge",
+      "description": "Patient Discharge business rules and outcomes."
+    },
+    {
+      "id": "MOD-BILLING",
+      "name": "Hospital Billing",
+      "description": "Hospital Billing business rules and outcomes."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "REQ-01",
+      "moduleId": "MOD-ADMISSION",
+      "kind": "precondition",
+      "text": "Reject admission if the patient identifier is missing or blank."
+    },
+    {
+      "id": "REQ-02",
+      "moduleId": "MOD-ADMISSION",
+      "kind": "constraint",
+      "text": "Patient age must be a whole number from 0 to 120 inclusive."
+    },
+    {
+      "id": "REQ-03",
+      "moduleId": "MOD-ADMISSION",
+      "kind": "constraint",
+      "text": "Reject admission when occupied beds are 50 or more."
+    },
+    {
+      "id": "REQ-04",
+      "moduleId": "MOD-ADMISSION",
+      "kind": "precondition",
+      "text": "Reject admission if the patient already has an active admission."
+    },
+    {
+      "id": "REQ-05",
+      "moduleId": "MOD-ADMISSION",
+      "kind": "postcondition",
+      "text": "Successful admission creates an active admission record for the supplied patient identifier."
+    },
+    {
+      "id": "REQ-06",
+      "moduleId": "MOD-ADMISSION",
+      "kind": "postcondition",
+      "text": "Successful admission increases the occupied bed count by exactly one."
+    },
+    {
+      "id": "REQ-07",
+      "moduleId": "MOD-APPOINTMENT",
+      "kind": "precondition",
+      "text": "Reject booking if the patient identifier is missing or blank."
+    },
+    {
+      "id": "REQ-08",
+      "moduleId": "MOD-APPOINTMENT",
+      "kind": "precondition",
+      "text": "Reject booking if the doctor identifier is missing or blank."
+    },
+    {
+      "id": "REQ-09",
+      "moduleId": "MOD-APPOINTMENT",
+      "kind": "constraint",
+      "text": "Appointment duration in minutes must be between 15 and 60 inclusive."
+    },
+    {
+      "id": "REQ-10",
+      "moduleId": "MOD-APPOINTMENT",
+      "kind": "constraint",
+      "text": "Appointment start hour must be at least 9 and less than 17, using whole hours in 24-hour local time."
+    },
+    {
+      "id": "REQ-11",
+      "moduleId": "MOD-APPOINTMENT",
+      "kind": "precondition",
+      "text": "Reject booking if the requested doctor time slot is already booked."
+    },
+    {
+      "id": "REQ-12",
+      "moduleId": "MOD-APPOINTMENT",
+      "kind": "postcondition",
+      "text": "Successful booking adds exactly one appointment record for the requested patient, doctor and time slot."
+    },
+    {
+      "id": "REQ-13",
+      "moduleId": "MOD-DISCHARGE",
+      "kind": "precondition",
+      "text": "Reject discharge if the patient identifier is missing or blank."
+    },
+    {
+      "id": "REQ-14",
+      "moduleId": "MOD-DISCHARGE",
+      "kind": "precondition",
+      "text": "Reject discharge if the patient has no active admission."
+    },
+    {
+      "id": "REQ-15",
+      "moduleId": "MOD-DISCHARGE",
+      "kind": "precondition",
+      "text": "Reject discharge unless a doctor has approved it."
+    },
+    {
+      "id": "REQ-16",
+      "moduleId": "MOD-DISCHARGE",
+      "kind": "constraint",
+      "text": "Reject discharge if the outstanding balance is greater than zero."
+    },
+    {
+      "id": "REQ-17",
+      "moduleId": "MOD-DISCHARGE",
+      "kind": "postcondition",
+      "text": "Successful discharge removes the patient from the active admission collection."
+    },
+    {
+      "id": "REQ-18",
+      "moduleId": "MOD-DISCHARGE",
+      "kind": "postcondition",
+      "text": "Successful discharge decreases the occupied bed count by exactly one."
+    },
+    {
+      "id": "REQ-19",
+      "moduleId": "MOD-BILLING",
+      "kind": "constraint",
+      "text": "The number of billable days must be a whole number greater than zero."
+    },
+    {
+      "id": "REQ-20",
+      "moduleId": "MOD-BILLING",
+      "kind": "constraint",
+      "text": "The daily room rate must be non-negative; zero is allowed."
+    },
+    {
+      "id": "REQ-21",
+      "moduleId": "MOD-BILLING",
+      "kind": "constraint",
+      "text": "Treatment charges must be non-negative; zero is allowed."
+    },
+    {
+      "id": "REQ-22",
+      "moduleId": "MOD-BILLING",
+      "kind": "constraint",
+      "text": "Discount percentage must be between 0 and 20 inclusive."
+    },
+    {
+      "id": "REQ-23",
+      "moduleId": "MOD-BILLING",
+      "kind": "businessRule",
+      "text": "Calculate the gross bill as billable days multiplied by daily room rate plus treatment charges."
+    },
+    {
+      "id": "REQ-24",
+      "moduleId": "MOD-BILLING",
+      "kind": "businessRule",
+      "text": "Calculate the final bill as the gross bill multiplied by one minus the discount percentage divided by 100."
+    }
+  ]
+}
