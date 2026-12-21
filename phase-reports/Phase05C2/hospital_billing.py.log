@@ -1,0 +1,29 @@
+﻿node : Semantic validation: 0 errors, 5 warnings
+At line:8 char:5
++     node scripts/runtime-harness.cjs "$main\dist\extension.js" "$main ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Semantic valida...ors, 5 warnings:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Semantic validation: 0 errors, 5 warnings
+Semantic validation: 0 errors, 5 warnings
+top of file (outside any function)       | sidebar P4 F0 U2   | first-case undefined  | status bar: $(pass) 4/6 ΓÇö Allowed
+inside calculate_bill()                  | sidebar P4 F0 U2   | first-case undefined  | status bar: $(pass) 4/6 ΓÇö Allowed
+
+--- activation / footer ---
+[RefactorSense] Activated build 2.1.5+20261217224451.4a3a77d.6ec9 (vharness)
+footer: RefactorSense v2 ΓÇó Live validation active<br>build 2.1.5+20261217224451.4a3a77d.6ec9
+
+--- trace for the last two runs ---
+TRACE {"seq":4,"ts":"2026-12-17T23:04:43.523Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":1,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\hospital_billing.py","docVersion":1,"revision":1,"sourceHash":"34fee3814a48","stage":"finish","sourceVersion":1,"counts":"P4 F0 U2 of 6","cases":"CASE-19:P CASE-20:P CASE-21:P CASE-22:P CASE-23:U CASE-24:U","case1":"n/a"}
+TRACE {"seq":5,"ts":"2026-12-17T23:04:43.523Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":1,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\hospital_billing.py","revision":1,"sourceHash":"34fee3814a48","stage":"publish","target":"cache","counts":"P4 F0 U2 of 6","case1":"n/a","cases":"CASE-19:P CASE-20:P CASE-21:P CASE-22:P CASE-23:U CASE-24:U"}
+TRACE {"seq":6,"ts":"2026-12-17T23:04:43.523Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":1,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\hospital_billing.py","revision":1,"sourceHash":"34fee3814a48","stage":"publish","target":"statusbar","counts":"P4 F0 U2 of 6","case1":"n/a"}
+TRACE {"seq":7,"ts":"2026-12-17T23:04:43.523Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":1,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\hospital_billing.py","revision":1,"sourceHash":"34fee3814a48","stage":"publish","target":"sidebar","counts":"P4 F0 U2 of 6","case1":"n/a"}
+TRACE {"seq":8,"ts":"2026-12-17T23:04:43.861Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","stage":"trigger","trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\hospital_billing.py","docVersion":1,"revision":2,"sourceHash":"34fee3814a48"}
+TRACE {"seq":9,"ts":"2026-12-17T23:04:44.376Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":2,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\hospital_billing.py","docVersion":1,"revision":2,"sourceHash":"34fee3814a48","stage":"start","cursor":"3:12"}
+TRACE {"seq":10,"ts":"2026-12-17T23:04:44.377Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":2,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\hospital_billing.py","docVersion":1,"revision":2,"sourceHash":"34fee3814a48","stage":"cursor-probe","cursor":"3:12","selectedFunction":"calculate_bill"}
+TRACE {"seq":11,"ts":"2026-12-17T23:04:44.382Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":2,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\hospital_billing.py","docVersion":1,"revision":2,"sourceHash":"34fee3814a48","stage":"finish","sourceVersion":2,"counts":"P4 F0 U2 of 6","cases":"CASE-19:P CASE-20:P CASE-21:P CASE-22:P CASE-23:U CASE-24:U","case1":"n/a"}
+TRACE {"seq":12,"ts":"2026-12-17T23:04:44.382Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":2,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\hospital_billing.py","revision":2,"sourceHash":"34fee3814a48","stage":"publish","target":"cache","counts":"P4 F0 U2 of 6","case1":"n/a","cases":"CASE-19:P CASE-20:P CASE-21:P CASE-22:P CASE-23:U CASE-24:U"}
+TRACE {"seq":13,"ts":"2026-12-17T23:04:44.383Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":2,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\hospital_billing.py","revision":2,"sourceHash":"34fee3814a48","stage":"publish","target":"statusbar","counts":"P4 F0 U2 of 6","case1":"n/a"}
+TRACE {"seq":14,"ts":"2026-12-17T23:04:44.383Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":2,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\hospital_billing.py","revision":2,"sourceHash":"34fee3814a48","stage":"publish","target":"sidebar","counts":"P4 F0 U2 of 6","case1":"n/a"}
+
