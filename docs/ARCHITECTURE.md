@@ -1,233 +1,314 @@
-# Architecture: RefactorSense (POC)
+# RefactorSense v2.1.7 Architecture
 
-## 1. System Overview
-
-```
-Developer clicks "RefactorSense: Run"
-        |
-        v
-  extension.ts (command handler)
-        |
-        v
-  detect language (.java or .py)
-        |
-        v
-  analyze(source, language, config)   ← src/analyze.ts (pure, no vscode)
-        |
-        +-- parse with tree-sitter (java or python grammar)
-        +-- syntax check (checkSyntaxFromTree)
-        +-- run all enabled rules for the language
-        +-- evaluate gate (passedCount >= minPassCount)
-        |
-        v
-  GateResult
-        |
-        +-- panel.post(gateResult)    ← UI update
-        +-- logger (Output channel)  ← Debugging interface
-        +-- diagnostics (squiggles)
-        |
-        allowed? yes → Runner (java File.java  OR  python file.py)
-                 no  → blocked, reason shown in panel
-```
-
-## 2. Tech Stack
-
-- Language: TypeScript (strict), Node runtime.
-- Editor API: VS Code extension API (works in Kiro, Cursor, Windsurf).
-- Parsers: `web-tree-sitter` with two WASM grammars:
-  - `tree-sitter-java.wasm` for Java
-  - `tree-sitter-python.wasm` for Python
-- Bundler: esbuild with `import.meta.url` CJS banner fix.
-- Tests: Vitest — **202 tests across 44 test files**.
-- Packaging: `vsce package` → `.vsix`.
-- Runtime for user code: JDK 11+ or Python 3.
-
-## 3. Folder Structure
+## Data Flow
 
 ```
-refactorsense/
-  package.json              commands, settings, views, keybindings
-  tsconfig.json
-  esbuild.config.js         build script with import.meta.url fix
-  icon.png
-  README.md
-
-  src/
-    extension.ts            activation, command registration, UI/logging adapter
-    analyze.ts              pure analyze(source, language, config) → GateResult
-    loader.ts               reads active document, detects language
-    config.ts               reads refactorsense.* settings on every Run
-    logger.ts               Output channel wrapper (Debugging interface)
-
-    parser/
-      runtime.ts            shared Parser.init() — runs once per process
-      java-parser.ts        loads Java WASM grammar, parses .java source
-      python-parser.ts      loads Python WASM grammar, parses .py source
-      syntax-check.ts       checkSyntaxFromTree(tree) — works for any language
-
-    rules/
-      rule.ts               Rule, Finding, RuleResult, RuleOptions types
-      registry.ts           10 Java rules in order
-      p01-string-concat-loop.ts   per-method scoped, LHS-type aware
-      p02-contains-in-loop.ts     receiver-type resolved (List family only)
-      p03-autoboxing-loop.ts      per-method scoped, includes ++/--
-      q01-nesting-depth.ts
-      q02-method-length.ts
-      q03-empty-catch.ts
-      q04-unused-imports.ts       wildcard imports skipped
-      q05-magic-numbers.ts        case labels skipped (D5)
-      q06-parameter-count.ts
-      q07-cyclomatic-complexity.ts
-
-      python/
-        rule-python.ts            PythonRule, PythonFinding, category field
-        registry-python.ts        8 Python rules in order
-        py-p01-string-concat-loop.ts  per-function scoped, f-string/str() aware
-        py-q01-nesting-depth.ts
-        py-q02-function-length.ts
-        py-q03-bare-except.ts
-        py-q04-unused-imports.ts
-        py-q05-magic-numbers.ts
-        py-q06-parameter-count.ts   self/cls excluded
-        py-q07-complexity.ts
-
-    gate/
-      count.ts              pure isAllowed(passed, min) function
-      gate.ts               runGate() builds GateResult from RuleResults
-
-    runner/
-      runner.ts             runJavaFile() and runPythonFile()
-
-    ui/
-      panel.ts              WebviewViewProvider — HTML/CSS/JS side panel
-
-  wasm/
-    web-tree-sitter.wasm
-    tree-sitter-java.wasm
-    tree-sitter-python.wasm
-
-  samples/
-    java/   bad.java  medium.java  good.java  StudentGradeManager.java
-            BankAccount.java  TrapFalseAlarms.java  AtTheLimits.java  OverTheLimits.java
-    python/ bad.py    medium.py    good.py    BankAccount.py
-            TrapFalseAlarms.py  AtTheLimits.py  OverTheLimits.py
-
-  test/
-    fixtures/   per-rule bad/good files for Java and Python
-    rules/      one test file per Java rule
-    python/     one test file per Python rule + scoping tests
-    gate/       gate boundary tests
-    parser/     parser and syntax-check tests
-    e2e/        end-to-end pipeline tests, baseline snapshot, pass-count tests
-    analyze.test.ts   tests for the pure analyze() function
-
-  docs/
-    PRD.md  ARCHITECTURE.md  TASKS.md  DECISIONS.md
-    KNOWN_LIMITATIONS.md  DEMO_SCRIPT.md
+Requirements File (.json/.md/.txt)
+        ↓
+   Import & Parse
+        ↓
+Requirements Repository (.refactorsense/requirements.json)
+        ↓
+        ├─→ Fingerprint Check
+        ├─→ Ollama AI Generation
+        ↓
+Cases Catalogue (.refactorsense/cases.json)
+        ↓
+Live Source Code (unsaved editor buffer or file)
+        ↓
+   AST Parser (tree-sitter Java/Python)
+        ↓
+Extract Code Context
+ (file-level, all classes/functions, cursor-independent)
+        ↓
+   Module Retrieval
+ (match code context to requirements module)
+        ↓
+   Evidence Engine
+ (src/validation/evidence.ts)
+        ├─→ Pattern Matching
+        ├─→ Semantic Analysis (Python contracts, Java guards)
+        ├─→ Classify: PASSED | FAILED | UNVERIFIED
+        ↓
+Findings Array (per case)
+        ↓
+   Coordinator
+ (src/monitoring/coordinator.ts)
+        ├─→ Collect Distinct PASSED Cases
+        ├─→ Evaluate Gate Threshold (≥ minPassCount)
+        ├─→ Store/Cache Results
+        ↓
+   Sidebar & UI
+ (src/ui/panel.ts, src/ui/sidebar-data.ts)
+        ├─→ Group by Module
+        ├─→ Show Status & Evidence
+        ├─→ Filtered Results
+        ↓
+   Gate Decision
+        ├─→ Threshold Met? → ALLOW Run
+        └─→ Otherwise → BLOCK Run
 ```
 
-## 4. Key Component: analyze.ts
+## Folder Structure
 
-`analyze(source, language, config)` is a pure function with no VS Code imports.
-It is the testable heart of the pipeline:
-
-```ts
-analyze(source: string, language: 'java' | 'python', config: RefactorSenseConfig)
-  → Promise<GateResult | { parseError: SyntaxError }>
+```
+RefactorSense/
+├── src/
+│   ├── ai/
+│   │   ├── generator.ts         # Ollama integration, case generation, semantics
+│   │   ├── commands.ts          # CLI commands for import/generate
+│   │   └── index.ts
+│   ├── cases/
+│   │   ├── repository.ts        # Cases catalogue, fingerprint check, validation
+│   │   ├── hospital-cases.json  # Example cases
+│   │   ├── commands.ts
+│   │   └── index.ts
+│   ├── diagnostics/
+│   │   ├── cursor-probe.ts      # Map cursor pos → class/function context
+│   │   ├── editor-cursor.ts     # Cursor position tracking
+│   │   ├── trace.ts             # Build stamp, source versioning
+│   │   ├── traced-validate.ts   # Wraps validation with diagnostics
+│   │   └── index.ts
+│   ├── monitoring/
+│   │   ├── coordinator.ts       # Main pipeline: validate → gate → run
+│   │   ├── debounce.ts          # Rate limiting for rapid saves
+│   │   ├── service.ts           # Legacy analysis service (see CURRENT_STATUS)
+│   │   └── index.ts
+│   ├── requirements/
+│   │   ├── parser.ts            # Parse JSON/MD/text requirements
+│   │   ├── reader.ts            # File I/O
+│   │   ├── repository.ts        # Store/retrieve requirements, fingerprinting
+│   │   ├── validator.ts         # Semantic validation
+│   │   ├── types.ts             # Requirement/Module types
+│   │   ├── commands.ts
+│   │   └── index.ts
+│   ├── validation/
+│   │   ├── evidence.ts          # Core evidence classifier
+│   │   │                         # PASSED/FAILED/UNVERIFIED logic
+│   │   ├── python-contracts.ts  # Python-specific patterns
+│   │   ├── context.ts           # Extract code context from AST
+│   │   ├── workspace.ts         # Orchestrate validation per file
+│   │   └── (no index.ts here)
+│   ├── ui/
+│   │   ├── panel.ts             # Sidebar webview & results panel
+│   │   ├── sidebar-data.ts      # Data model for sidebar (new)
+│   │   └── (view.html, styles.css in bundle)
+│   ├── gate/
+│   │   └── gate.ts              # Gate threshold logic, Run decision
+│   ├── parser/
+│   │   ├── java-parser.ts       # Tree-sitter Java via WASM
+│   │   ├── python-parser.ts     # Tree-sitter Python via WASM
+│   │   └── index.ts
+│   ├── scripts/
+│   │   ├── generate-hospital-cases.ts  # CLI helper for Hospital
+│   │   └── generate-inventory-cases.ts # CLI helper for Inventory
+│   ├── extension.ts             # Extension activation, command registration
+│   ├── analyze.ts               # Legacy syntax-only analysis (Phase 4)
+│   └── config.ts                # Settings schema
+├── test/
+│   ├── ai/
+│   │   ├── generator.test.ts
+│   │   ├── commands.test.ts
+│   │   └── semantic-validation.test.ts
+│   ├── cases/
+│   │   └── repository.test.ts
+│   ├── diagnostics/
+│   │   ├── build-stamp.test.ts
+│   │   └── source-audit.test.ts
+│   ├── monitoring/
+│   │   └── coordinator-async.test.ts
+│   ├── requirements/
+│   │   └── requirements.test.ts
+│   ├── validation/
+│   │   ├── patterns.test.ts
+│   │   ├── entry-guard.test.ts
+│   │   ├── extended-patterns.test.ts
+│   │   ├── batch1-contract-safety.test.ts
+│   │   ├── batch1-hospital.test.ts
+│   │   ├── batch3b-inventory.test.ts
+│   │   ├── phase05a.test.ts        # Bounded scalar guards
+│   │   ├── phase05b.test.ts        # Python missing/blank, ranges, type
+│   │   ├── phase05c.test.ts        # Field comparisons, related guards
+│   │   ├── phase05c1.test.ts       # Whole-file results
+│   │   ├── phase05c2-cursor-independence.test.ts  # Cursor-independent
+│   │   ├── phase05c3.test.ts       # Reversed compound ranges
+│   │   ├── safety.test.ts
+│   │   ├── final-safety.test.ts
+│   │   └── (more pattern/retrieval/live-regression tests)
+│   ├── integration/
+│   │   ├── hospital-validation.test.ts
+│   │   ├── hospital-backward-compat.test.ts
+│   │   ├── phase04b-practical.test.ts
+│   │   └── live-analysis.test.ts
+│   ├── ui/
+│   │   └── sidebar-data.test.ts
+│   ├── gate/
+│   │   └── gate.test.ts
+│   ├── extension-save.test.ts
+│   ├── analyze.test.ts
+│   └── fixtures/
+│       ├── batch1-hospital/     # 24 requirements, Python tests
+│       │   ├── .refactorsense/
+│       │   │   ├── cases.json
+│       │   │   └── requirements.json
+│       │   ├── appointment_booking.py
+│       │   ├── hospital_billing.py
+│       │   ├── patient_admission.py
+│       │   └── patient_discharge.py
+│       ├── batch-inventory/     # 4-module inventory, good/bad examples
+│       │   ├── .refactorsense/
+│       │   ├── good/ (4 files)
+│       │   └── bad/ (4 files)
+│       ├── hospital-python/     # Identical reqs, different implementations
+│       │   ├── .refactorsense/
+│       │   ├── appointment_booking.py
+│       │   ├── hospital_billing.py
+│       │   ├── patient_admission.py
+│       │   └── patient_discharge.py
+│       ├── py-syntax-*.py       # Syntax tests
+│       ├── syntax-error.java
+│       └── grades.txt
+├── samples/
+│   ├── requirements/
+│   │   ├── hospital.json        # 12 requirements, 4 modules
+│   │   ├── hospital.md
+│   │   └── inventory.json       # 24 requirements, 6 modules
+│   ├── java/
+│   │   ├── HospitalAdmissionSystem.java
+│   │   ├── good.java
+│   │   ├── medium.java
+│   │   └── bad.java
+│   └── python/
+│       ├── PatientDischarge.py
+│       ├── good.py
+│       ├── medium.py
+│       └── bad.py
+├── wasm/
+│   ├── tree-sitter.wasm
+│   ├── tree-sitter-java.wasm
+│   └── tree-sitter-python.wasm
+├── package.json               # v2.1.7
+├── esbuild.config.js
+├── tsconfig.json
+├── .vscode/
+├── .gitignore
+├── LICENSE
+├── README.md
+└── docs/
+    ├── ARCHITECTURE.md        # This file
+    ├── CURRENT_STATUS.md      # (created in Step 2)
+    ├── TESTING.md             # (created in Step 2)
+    ├── PRD.md                 # (updated in Step 2)
+    ├── DECISIONS.md           # (updated in Step 2)
+    ├── KNOWN_LIMITATIONS.md   # (updated in Step 2)
+    ├── DEMO_SCRIPT.md         # (updated in Step 2)
+    ├── TASKS.md               # (updated in Step 2)
+    └── history/               # (archival)
+        ├── PHASE_04B_INTEGRATION_REPORT.txt
+        ├── PHASE_05A_INTEGRATION_REPORT.txt
+        ├── PHASE_05B_INTEGRATION_REPORT.txt
+        ├── V2_MIGRATION_PLAN.md
+        ├── MILESTONE02_REPORT_SE06_updated.pdf
+        └── phase-reports/
+            └── Phase05C2/ (logs)
 ```
 
-`extension.ts` calls `analyze()` and handles all VS Code API concerns
-(panel update, Output channel, diagnostics, terminal runner).
+## Key Files by Function
 
-## 5. Data Models
+### Requirement & Case Management
+- **src/requirements/repository.ts** — Import, store, fingerprint requirements
+- **src/cases/repository.ts** — Store generated cases, check fingerprint mismatch
+- **src/ai/generator.ts** — Call Ollama, generate cases with requirement traceability
 
-```ts
-interface Rule {
-  id: string;             // "RS-P01"
-  title: string;
-  category: "performance" | "quality";
-  check(tree, source, options): Finding[];
-}
+### Code Analysis & Context
+- **src/parser/java-parser.ts, python-parser.ts** — Tree-sitter AST parsing
+- **src/validation/context.ts** — Extract class/function names, module retrieval
+- **src/validation/evidence.ts** — Pattern matching, evidence classifier (core logic)
 
-interface PythonRule {
-  id: string;             // "PY-P01"
-  title: string;
-  category: "performance" | "quality";   // added in task 1.3
-  check(tree, source, options): PythonFinding[];
-}
+### Python-Specific
+- **src/validation/python-contracts.ts** — Advanced Python patterns (Phase 05)
+  - Null/blank, ranges, type checks, membership, state updates
+  - Bounded parameter contracts
+  - Assistant-validated state transitions
 
-interface Finding {
-  ruleId: string;
-  line: number;           // 1-based
-  column: number;
-  message: string;
-}
+### Java-Specific
+- **src/validation/evidence.ts** (Java section) — Simpler patterns
+  - Numeric comparisons, null checks, rejection guards
+  - No collections, enums, or complex types yet
 
-interface GateResult {
-  allowed: boolean;
-  passedCount: number;
-  totalCount: number;     // enabled rules only
-  minPass: number;
-  parseError?: { line: number; message: string };
-  results: RuleResult[];
-}
-```
+### Execution & Coordination
+- **src/monitoring/coordinator.ts** — Main pipeline: validate all cases → count passes → gate → run
+- **src/gate/gate.ts** — Threshold logic, Run decision
+- **src/extension.ts** — Command registration, event listeners
 
-## 6. The 18 Rules — Design Notes
+### UI
+- **src/ui/panel.ts** — Sidebar webview, results display
+- **src/ui/sidebar-data.ts** — Data model for sidebar (cases by module, status)
 
-### RS-P01 / PY-P01
-Scoped per method/function (task 1.6/1.9). Only flags when the left-hand side is a
-declared String. String parameters and annotated variables (`s: str`) are included.
-`n += "abc".length()` is not flagged (LHS is int, not String).
+## Validation Pipeline
 
-### RS-P02
-Receiver type is resolved to its declaration in the same file. Only List, ArrayList,
-LinkedList and Vector are flagged. Collection, Set, HashSet, String, var, unknown
-receivers and method-call results are not flagged (D2, D3).
+1. **File saved** or **Run command** triggered
+2. **coordinator.ts** calls **workspace.ts**:
+   - Parse file to AST (tree-sitter)
+   - Extract context (class/function names, module)
+   - Retrieve relevant cases from catalogue
+3. For each case, call **evidence.ts**:
+   - Load requirement definition
+   - Try pattern matching (evidence.ts or python-contracts.ts)
+   - Classify as PASSED | FAILED | UNVERIFIED
+4. **coordinator.ts** collects findings:
+   - Count distinct PASSED cases
+   - Evaluate gate: passed_count ≥ minPassCount?
+5. **UI updates** with results (sidebar, markers, status bar)
+6. If Run command and gate passes → execute file
 
-### RS-P03
-Scoped per method (task 1.6). Includes `c++`, `c--`, `+=`, `-=`, `*=` on wrapper types.
-Only Integer, Long, Double (D4 — Boolean and Character excluded, matching the PRD).
+## Fingerprinting & Staleness
 
-### RS-Q04 / PY-Q04
-Wildcard imports (`import java.util.*`) are skipped — receiver type cannot be resolved
-without compilation (task 1.4).
+- **requirements.json** has hash of requirements content
+- **cases.json** must have matching hash in its metadata
+- If hash mismatch → cases rejected (too stale)
+- On **import requirements** → new fingerprint stored
+- On **generate cases** → fingerprint stored in cases.json
+- Sidebar warns if hashes don't match
 
-### RS-Q05 / PY-Q05
-Case labels are not flagged (D5). Java `final` fields, `static final` constants and
-interface/annotation constants are not flagged. Python ALL_CAPS assignments at module
-or class level are not flagged.
-Allowed literals: 0, 1, -1 (and their suffix variants 0L, 1L, 0.0 etc.).
+## Extensibility
 
-## 7. Settings (Customization interface)
+### Adding a New Domain
+1. Create **samples/requirements/[domain].json** with structure:
+   ```json
+   {
+     "name": "Domain Name",
+     "modules": [
+       {"id": "MOD-01", "name": "Module Name", ...},
+       ...
+     ],
+     "requirements": [
+       {"id": "REQ-01", "moduleId": "MOD-01", "text": "...", ...},
+       ...
+     ]
+   }
+   ```
+2. Create test fixture in **test/fixtures/[domain]/**
+3. Run **RefactorSense: Import Requirements**, then **Generate Test Cases**
+4. Test cases are generated and stored in .refactorsense/
 
-| Setting | Default | Applies to |
-|---|---|---|
-| `refactorsense.minPassCount` | 2 | Both languages |
-| `refactorsense.disabledRules` | [] | Both languages |
-| `refactorsense.maxNestingDepth` | 3 | RS-Q01 / PY-Q01 |
-| `refactorsense.maxMethodLines` | 30 | RS-Q02 (Java method body) |
-| `refactorsense.maxFunctionLines` | 30 | PY-Q02 (Python function body) |
-| `refactorsense.maxParameters` | 4 | RS-Q06 / PY-Q06 |
-| `refactorsense.maxComplexity` | 10 | RS-Q07 / PY-Q07 |
+### Extending Patterns
+- Add bounded pattern detection to **python-contracts.ts** (Python)
+- Add simple checks to **evidence.ts** (Java or generic)
+- Add test cases to **test/validation/**.test.ts
+- Run full suite to verify no regressions
 
-## 8. Error Handling
+## Current Defects & Outstanding
 
-- Parser load failure: blocked, error in Output channel.
-- Python syntax error: `checkSyntaxFromTree` detects ERROR/MISSING nodes → blocked with line.
-- Rule throws: marked Failed with error message, other rules still run.
-- Missing JDK or Python: terminal shows the error.
-- Unsupported file type: panel shows "Not supported — open a .java or .py file".
-- No visible Java/Python editor: Run shows "No active file" and does not analyse or
-  execute a closed tab. The run target comes from `visibleTextEditors`, never a
-  remembered editor object.
-- Cancelled Open & Run dialog: the panel returns to the idle state instead of
-  staying on "Opening file…".
-- Save: analyses and refreshes the panel/diagnostics only; it never launches the
-  program. Execution happens only through an explicit Run command.
+See **docs/CURRENT_STATUS.md** for:
+- Gate threshold inconsistency
+- Stale cache issues
+- Module ambiguity handling
+- Java narrowness vs Python
+- verify-package.js issues
 
-## 9. References
+## References
 
-- Design decisions: `docs/DECISIONS.md`
-- Known limitations: `docs/KNOWN_LIMITATIONS.md`
-- Task completion: `docs/TASKS.md`
+- **Phase 05A/B/C**: Documentation of validation maturity
+- **test/validation/phase05***: Test coverage per phase
+- **LICENSE**: UNLICENSED (not open source)
