@@ -1,0 +1,33 @@
+﻿node : Semantic validation: 0 errors, 5 warnings
+At line:8 char:5
++     node scripts/runtime-harness.cjs "$main\dist\extension.js" "$main ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Semantic valida...ors, 5 warnings:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Semantic validation: 0 errors, 5 warnings
+Semantic validation: 0 errors, 5 warnings
+Semantic validation: 0 errors, 5 warnings
+Semantic validation: 0 errors, 5 warnings
+top of file (outside any function)       | sidebar P4 F0 U2   | first-case undefined  | status bar: $(pass) 4/6 ΓÇö Allowed
+inside __init__()                        | sidebar P4 F0 U2   | first-case undefined  | status bar: $(pass) 4/6 ΓÇö Allowed
+inside book_appointment()                | sidebar P4 F0 U2   | first-case undefined  | status bar: $(pass) 4/6 ΓÇö Allowed
+inside get_appointment_count()           | sidebar P4 F0 U2   | first-case undefined  | status bar: $(pass) 4/6 ΓÇö Allowed
+
+--- activation / footer ---
+[RefactorSense] Activated build 2.1.5+20261217224451.4a3a77d.6ec9 (vharness)
+footer: RefactorSense v2 ΓÇó Live validation active<br>build 2.1.5+20261217224451.4a3a77d.6ec9
+
+--- trace for the last two runs ---
+TRACE {"seq":18,"ts":"2026-12-17T23:04:36.868Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":3,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\appointment_booking.py","docVersion":1,"revision":3,"sourceHash":"f2dd4f3e0b6c","stage":"finish","sourceVersion":3,"counts":"P4 F0 U2 of 6","cases":"CASE-7:P CASE-8:P CASE-9:P CASE-10:P CASE-11:U CASE-12:U","case1":"n/a"}
+TRACE {"seq":19,"ts":"2026-12-17T23:04:36.868Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":3,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\appointment_booking.py","revision":3,"sourceHash":"f2dd4f3e0b6c","stage":"publish","target":"cache","counts":"P4 F0 U2 of 6","case1":"n/a","cases":"CASE-7:P CASE-8:P CASE-9:P CASE-10:P CASE-11:U CASE-12:U"}
+TRACE {"seq":20,"ts":"2026-12-17T23:04:36.868Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":3,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\appointment_booking.py","revision":3,"sourceHash":"f2dd4f3e0b6c","stage":"publish","target":"statusbar","counts":"P4 F0 U2 of 6","case1":"n/a"}
+TRACE {"seq":21,"ts":"2026-12-17T23:04:36.869Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":3,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\appointment_booking.py","revision":3,"sourceHash":"f2dd4f3e0b6c","stage":"publish","target":"sidebar","counts":"P4 F0 U2 of 6","case1":"n/a"}
+TRACE {"seq":22,"ts":"2026-12-17T23:04:37.246Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","stage":"trigger","trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\appointment_booking.py","docVersion":1,"revision":4,"sourceHash":"f2dd4f3e0b6c"}
+TRACE {"seq":23,"ts":"2026-12-17T23:04:37.759Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":4,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\appointment_booking.py","docVersion":1,"revision":4,"sourceHash":"f2dd4f3e0b6c","stage":"start","cursor":"45:12"}
+TRACE {"seq":24,"ts":"2026-12-17T23:04:37.762Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":4,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\appointment_booking.py","docVersion":1,"revision":4,"sourceHash":"f2dd4f3e0b6c","stage":"cursor-probe","cursor":"45:12","selectedFunction":"get_appointment_count"}
+TRACE {"seq":25,"ts":"2026-12-17T23:04:37.769Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":4,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\appointment_booking.py","docVersion":1,"revision":4,"sourceHash":"f2dd4f3e0b6c","stage":"finish","sourceVersion":4,"counts":"P4 F0 U2 of 6","cases":"CASE-7:P CASE-8:P CASE-9:P CASE-10:P CASE-11:U CASE-12:U","case1":"n/a"}
+TRACE {"seq":26,"ts":"2026-12-17T23:04:37.769Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":4,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\appointment_booking.py","revision":4,"sourceHash":"f2dd4f3e0b6c","stage":"publish","target":"cache","counts":"P4 F0 U2 of 6","case1":"n/a","cases":"CASE-7:P CASE-8:P CASE-9:P CASE-10:P CASE-11:U CASE-12:U"}
+TRACE {"seq":27,"ts":"2026-12-17T23:04:37.769Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":4,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\appointment_booking.py","revision":4,"sourceHash":"f2dd4f3e0b6c","stage":"publish","target":"statusbar","counts":"P4 F0 U2 of 6","case1":"n/a"}
+TRACE {"seq":28,"ts":"2026-12-17T23:04:37.769Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":4,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\appointment_booking.py","revision":4,"sourceHash":"f2dd4f3e0b6c","stage":"publish","target":"sidebar","counts":"P4 F0 U2 of 6","case1":"n/a"}
+
