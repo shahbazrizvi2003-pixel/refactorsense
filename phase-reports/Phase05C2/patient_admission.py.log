@@ -1,0 +1,35 @@
+﻿node : Semantic validation: 0 errors, 5 warnings
+At line:8 char:5
++     node scripts/runtime-harness.cjs "$main\dist\extension.js" "$main ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Semantic valida...ors, 5 warnings:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Semantic validation: 0 errors, 5 warnings
+Semantic validation: 0 errors, 5 warnings
+Semantic validation: 0 errors, 5 warnings
+Semantic validation: 0 errors, 5 warnings
+Semantic validation: 0 errors, 5 warnings
+top of file (outside any function)       | sidebar P3 F0 U3   | first-case passed     | status bar: $(pass) 3/6 ΓÇö Allowed
+inside __init__()                        | sidebar P3 F0 U3   | first-case passed     | status bar: $(pass) 3/6 ΓÇö Allowed
+inside admit_patient()                   | sidebar P3 F0 U3   | first-case passed     | status bar: $(pass) 3/6 ΓÇö Allowed
+inside get_occupied_beds()               | sidebar P3 F0 U3   | first-case passed     | status bar: $(pass) 3/6 ΓÇö Allowed
+inside has_active_admission()            | sidebar P3 F0 U3   | first-case passed     | status bar: $(pass) 3/6 ΓÇö Allowed
+
+--- activation / footer ---
+[RefactorSense] Activated build 2.1.5+20261217224451.4a3a77d.6ec9 (vharness)
+footer: RefactorSense v2 ΓÇó Live validation active<br>build 2.1.5+20261217224451.4a3a77d.6ec9
+
+--- trace for the last two runs ---
+TRACE {"seq":25,"ts":"2026-12-17T23:04:33.106Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":4,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\patient_admission.py","docVersion":1,"revision":4,"sourceHash":"edfaccab449b","stage":"finish","sourceVersion":4,"counts":"P3 F0 U3 of 6","cases":"CASE-1:P CASE-2:P CASE-3:P CASE-4:U CASE-5:U CASE-6:U","case1":"passed"}
+TRACE {"seq":26,"ts":"2026-12-17T23:04:33.106Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":4,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\patient_admission.py","revision":4,"sourceHash":"edfaccab449b","stage":"publish","target":"cache","counts":"P3 F0 U3 of 6","case1":"passed","cases":"CASE-1:P CASE-2:P CASE-3:P CASE-4:U CASE-5:U CASE-6:U"}
+TRACE {"seq":27,"ts":"2026-12-17T23:04:33.106Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":4,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\patient_admission.py","revision":4,"sourceHash":"edfaccab449b","stage":"publish","target":"statusbar","counts":"P3 F0 U3 of 6","case1":"passed"}
+TRACE {"seq":28,"ts":"2026-12-17T23:04:33.107Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":4,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\patient_admission.py","revision":4,"sourceHash":"edfaccab449b","stage":"publish","target":"sidebar","counts":"P3 F0 U3 of 6","case1":"passed"}
+TRACE {"seq":29,"ts":"2026-12-17T23:04:33.500Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","stage":"trigger","trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\patient_admission.py","docVersion":1,"revision":5,"sourceHash":"edfaccab449b"}
+TRACE {"seq":30,"ts":"2026-12-17T23:04:34.002Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":5,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\patient_admission.py","docVersion":1,"revision":5,"sourceHash":"edfaccab449b","stage":"start","cursor":"39:12"}
+TRACE {"seq":31,"ts":"2026-12-17T23:04:34.004Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":5,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\patient_admission.py","docVersion":1,"revision":5,"sourceHash":"edfaccab449b","stage":"cursor-probe","cursor":"39:12","selectedFunction":"has_active_admission"}
+TRACE {"seq":32,"ts":"2026-12-17T23:04:34.010Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":5,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\patient_admission.py","docVersion":1,"revision":5,"sourceHash":"edfaccab449b","stage":"finish","sourceVersion":5,"counts":"P3 F0 U3 of 6","cases":"CASE-1:P CASE-2:P CASE-3:P CASE-4:U CASE-5:U CASE-6:U","case1":"passed"}
+TRACE {"seq":33,"ts":"2026-12-17T23:04:34.011Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":5,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\patient_admission.py","revision":5,"sourceHash":"edfaccab449b","stage":"publish","target":"cache","counts":"P3 F0 U3 of 6","case1":"passed","cases":"CASE-1:P CASE-2:P CASE-3:P CASE-4:U CASE-5:U CASE-6:U"}
+TRACE {"seq":34,"ts":"2026-12-17T23:04:34.011Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":5,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\patient_admission.py","revision":5,"sourceHash":"edfaccab449b","stage":"publish","target":"statusbar","counts":"P3 F0 U3 of 6","case1":"passed"}
+TRACE {"seq":35,"ts":"2026-12-17T23:04:34.011Z","build":"2.1.5+20261217224451.4a3a77d.6ec9","runId":5,"trigger":"document-state-change","docUri":"file://C:\\Users\\sa182\\Desktop\\RefactorSense_Fresh_Testing\\HospitalManagement\\Python\\patient_admission.py","revision":5,"sourceHash":"edfaccab449b","stage":"publish","target":"sidebar","counts":"P3 F0 U3 of 6","case1":"passed"}
+
