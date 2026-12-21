@@ -1,8 +1,8 @@
 {
   "name": "refactorsense",
   "displayName": "RefactorSense",
-  "description": "Static analysis for Java and Python — 18 rules check your code before it runs. Blocks bad code, shows findings with clickable line numbers.",
-  "version": "1.0.3",
+  "description": "AI-powered requirement-driven static validation for Java and Python.",
+  "version": "2.1.7",
   "icon": "icon.png",
   "publisher": "Shahbaz-Rizvi",
   "author": {
@@ -74,6 +74,30 @@
       {
         "command": "refactorsense.analyse",
         "title": "RefactorSense: Analyse Current File"
+      },
+      {
+        "command": "refactorsense.importRequirements",
+        "title": "RefactorSense: Import Project Requirements"
+      },
+      {
+        "command": "refactorsense.viewRequirements",
+        "title": "RefactorSense: View Project Requirements"
+      },
+      {
+        "command": "refactorsense.reloadRequirements",
+        "title": "RefactorSense: Reload Project Requirements"
+      },
+      {
+        "command": "refactorsense.generateCases",
+        "title": "RefactorSense: Generate Static Test Cases"
+      },
+      {
+        "command": "refactorsense.viewCases",
+        "title": "RefactorSense: View Static Test Cases"
+      },
+      {
+        "command": "refactorsense.regenerateCases",
+        "title": "RefactorSense: Regenerate Static Test Cases"
       }
     ],
     "menus": {
@@ -98,40 +122,7 @@
         "refactorsense.minPassCount": {
           "type": "number",
           "default": 2,
-          "description": "Minimum number of rules that must pass before running the file."
-        },
-        "refactorsense.disabledRules": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [],
-          "description": "Rule IDs to skip (e.g. [\"RS-P01\", \"RS-Q03\"])."
-        },
-        "refactorsense.maxNestingDepth": {
-          "type": "number",
-          "default": 3,
-          "description": "RS-Q01: maximum allowed nesting depth."
-        },
-        "refactorsense.maxMethodLines": {
-          "type": "number",
-          "default": 30,
-          "description": "RS-Q02: maximum allowed method body lines."
-        },
-        "refactorsense.maxFunctionLines": {
-          "type": "number",
-          "default": 30,
-          "description": "PY-Q02: maximum allowed function body lines."
-        },
-        "refactorsense.maxParameters": {
-          "type": "number",
-          "default": 4,
-          "description": "RS-Q06: maximum allowed method parameters."
-        },
-        "refactorsense.maxComplexity": {
-          "type": "number",
-          "default": 10,
-          "description": "RS-Q07: maximum allowed cyclomatic complexity."
+          "description": "Minimum number of requirements that must pass before running the file."
         }
       }
     }
@@ -140,7 +131,7 @@
     "build": "node esbuild.config.js",
     "typecheck": "tsc --noEmit",
     "vscode:prepublish": "npm run build",
-    "package": "vsce package --allow-missing-repository",
+    "package": "vsce package --allow-missing-repository && node verify-package.js && node scripts/verify-vsix-fresh.cjs",
     "test": "vitest run"
   },
   "devDependencies": {
