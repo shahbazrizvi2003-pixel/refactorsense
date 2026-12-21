@@ -1,119 +1,229 @@
-# RefactorSense
+# RefactorSense v2.1.7
 
-Catch Java and Python code problems before your program runs.
+**Requirement-driven static validation for Java and Python**
 
-RefactorSense checks your Java or Python file against static analysis rules every
-time you run it. If too many rules fail, or the file has a syntax error, execution
-is blocked and the results panel shows exactly what to fix, with clickable line numbers.
+RefactorSense reads structured requirements from your workspace, generates candidate test cases with AI, and validates your code against them using static analysis — without executing code.
+
+## What It Does
+
+1. **Import requirements** from a requirements file (JSON, Markdown, or plain text)
+2. **Generate test cases** using local Ollama (qwen2.5-coder:7b) with requirement traceability
+3. **Validate live code** against cases via AST analysis (file-level, cursor-independent)
+4. **Classify evidence** as PASSED (established), FAILED (contradiction), or UNVERIFIED (unknown)
+5. **Gate execution** when minimum distinct passes are met (default: 2)
 
 ## Features
-- 🔍 **18 built-in rules**: 10 for Java, 8 for Python
-- ⛔ **Execution gate**: blocks bad code from running automatically
-- 🖥️ **Side panel**: green Allowed or red Blocked header, a Failed list and a Passed list
-- 🖱️ **Click to jump**: click any failure to go to that line
-- 💾 **Scan on save**: results update when you save a `.java` or `.py` file — analysis only, the program never runs on save
-- 📍 **Problem markers**: findings are underlined in the editor
-- ⚙️ **Configurable**: change thresholds and disable rules in settings
-- 🐛 **Debug log**: rule-by-rule decisions in the Output channel
-- 🌳 **Structure-aware**: rules read the code's syntax tree (tree-sitter), not plain text
 
-## Getting Started
-1. Install the extension.
-2. Open any `.java` or `.py` file.
-3. Click **Run Current File** in the RefactorSense panel, the ▶ button in the
-   editor toolbar, or use the keyboard shortcut.
-4. The panel shows which rules passed and which failed.
-5. If enough rules pass the gate, your program runs in the terminal.
-6. If the file has unsaved changes, RefactorSense asks before running: it
-   analyses the editor buffer but executes the saved file, so the two must match.
-   Your program runs from the file's own folder, so relative paths behave the
-   same as a normal run.
+- 🤖 **Local AI generation**: No cloud dependency; runs Ollama qwen2.5-coder:7b locally
+- 📋 **Requirement traceability**: Cases linked to requirements and modules
+- 🔍 **Conservative validation**: PASSED only on bounded evidence, FAILED only on contradiction
+- 📂 **Workspace-scoped**: Requirements and cases stored in `.refactorsense/` per workspace
+- 🐍 **Python contracts**: Null/blank, ranges, type checks, membership, state updates (Phase 05)
+- ☕ **Java patterns**: Numeric boundaries, null checks, rejection guards (narrower scope than Python)
+- 🎯 **Cursor-independent**: Results valid anywhere in the file, not tied to cursor position
+- 📊 **Sidebar view**: Cases by module, status, evidence classification, filtered results
+- ⛔ **Execution gate**: Blocks run if fewer than minimum distinct PASSED cases
+- 🔧 **Extensible**: Support for new domains (Hospital, Inventory included as examples)
 
-## What it does differently
-A normal run only asks whether your code is valid. RefactorSense also asks whether
-it is good code, and shows the answer before the program starts. When the gate
-allows the run, the terminal output is the same as a normal run. The analysis
-appears in the side panel.
+## Supported Domains
 
-## Java Rules (10)
-| ID | Rule | Fails when |
-|---|---|---|
-| RS-P01 | No string concatenation in a loop | `+` or `+=` builds a String inside a loop |
-| RS-P02 | No list contains() in a loop | `.contains(...)` is called on a List inside a loop |
-| RS-P03 | No autoboxing in a loop | A wrapper type (Integer, Long…) is updated inside a loop, including `c++` and `c--` |
-| RS-Q01 | Nesting depth limit | Control structures nested more than 3 levels deep |
-| RS-Q02 | Method length limit | A method body exceeds 30 lines |
-| RS-Q03 | No empty catch blocks | A catch block has no statements |
-| RS-Q04 | No unused imports | An imported name is never used (wildcard imports are not flagged) |
-| RS-Q05 | No magic numbers | A numeric literal other than 0, 1 or -1 appears outside a constant or `case` label |
-| RS-Q06 | Parameter count limit | A method has more than 4 parameters |
-| RS-Q07 | Cyclomatic complexity limit | A method's complexity exceeds 10 |
+### Hospital Management System
+- **Modules**: Patient Admission (MOD-01), Appointment Booking (MOD-02), Patient Discharge (MOD-03), Billing (MOD-04)
+- **24 requirements** (6 per module)
+- **Python validation**: Entry guards, state updates, arithmetic (Phase 05 complete)
+- **Java validation**: Limited to simpler patterns (numeric, null, basic rejection guards)
 
-## Python Rules (8)
-| ID | Rule | Fails when |
-|---|---|---|
-| PY-P01 | No string concatenation in a loop | `+` or `+=` builds a string inside a loop |
-| PY-Q01 | Nesting depth limit | Control structures nested more than 3 levels deep |
-| PY-Q02 | Function length limit | A function body exceeds 30 lines |
-| PY-Q03 | No bare except clauses | A bare `except:` catches all exceptions |
-| PY-Q04 | No unused imports | An imported name is never used |
-| PY-Q05 | No magic numbers | A numeric literal other than 0, 1 or -1 appears outside a constant |
-| PY-Q06 | Parameter count limit | A function has more than 4 parameters |
-| PY-Q07 | Cyclomatic complexity limit | A function's complexity exceeds 10 |
+### Inventory Management System
+- **Modules**: Product Registration, Stock Management, Stock Alerts, Inventory Audit
+- **24 requirements** (6 per module)
+- **Python validation**: Collection membership, enum checks, stock deltas, ranges, formulas
+- **Good/bad fixture examples** in test/fixtures/batch-inventory/
 
-## Execution Gate
-The gate runs all enabled rules for the file's language and counts how many pass.
-- Passed count ≥ `minPassCount` → the file runs in the terminal
-- Passed count < `minPassCount` → execution is blocked
-- A syntax error always blocks execution, in both languages
+## Install & Prerequisites
 
-The default minimum is 2. Sample files are in the `samples/` folder:
-`bad.java` passes 0 of 10 and is blocked, `medium.java` passes 6 of 10 and runs,
-`good.java` passes 10 of 10 and runs. The Python samples behave the same way with 8 rules.
+### System Requirements
+- VS Code 1.85+, or Kiro
+- Ollama installed and running locally (default: `http://localhost:11434`)
+- qwen2.5-coder:7b model pulled in Ollama
+- Node.js 18+ (for development/packaging)
 
-## Commands
-| Command | Description |
-|---|---|
-| RefactorSense: Run | Analyse and run the current file |
-| RefactorSense: Open File and Run | Pick a file, analyse and run it |
-| RefactorSense: Analyse Current File | Re-check the current file without running it |
+### Quick Start
+```bash
+# 1. Pull the model
+ollama pull qwen2.5-coder:7b
 
-Saving a file also refreshes the analysis, but never starts the program. Only the
-Run commands execute your code.
+# 2. Start Ollama (if not running)
+ollama serve
 
-## Settings
+# 3. Install the extension
+# Install from VSIX or build locally (see Development)
+
+# 4. Open a workspace with requirements
+# Create .refactorsense/requirements.json or use existing samples/requirements/
+
+# 5. Import or generate cases
+# Command palette: RefactorSense: Import Requirements
+# Then: RefactorSense: Generate Test Cases
+```
+
+## Workflow
+
+### 1. Set Up Requirements
+Place a requirements file in your workspace under `.refactorsense/`:
+```json
+{
+  "requirements": [
+    {
+      "id": "REQ-01",
+      "moduleId": "MOD-01",
+      "kind": "precondition",
+      "text": "Patient identifier is present"
+    }
+  ]
+}
+```
+
+Or use samples: copy `samples/requirements/hospital.json` or `inventory.json` to your workspace `.refactorsense/`.
+
+### 2. Generate Test Cases
+- **Command**: RefactorSense: Generate Test Cases
+- **Input**: Requirements file + current source code
+- **Output**: `.refactorsense/cases.json` with AI-generated candidate cases
+- **Example cases**:
+  - Null/blank guard: `patientId != null && !patientId.trim().isEmpty()`
+  - Numeric range: `age >= 0 && age <= 120`
+  - Rejection boundary: `occupiedBeds < 50`
+
+### 3. Live Validation
+- Save or edit a `.java` or `.py` file
+- Sidebar shows modules, cases, and validation results
+- **PASSED**: Guard found and matches the condition
+- **FAILED**: Guard found but contradicts the condition
+- **UNVERIFIED**: Pattern not found, unsupported, or ambiguous
+
+### 4. Run with Gate
+- **Command**: RefactorSense: Run Current File (or use ▶ button)
+- **Gate logic**: 
+  - Count distinct PASSED cases
+  - If count ≥ `minPassCount` (default: 2) → execute file
+  - Otherwise → block execution and show results
+- **Syntax errors** always block execution
+
+## Configuration
+
 | Setting | Default | Description |
 |---|---|---|
-| `refactorsense.minPassCount` | 2 | Minimum rules that must pass to allow execution |
-| `refactorsense.disabledRules` | [] | Rule IDs to skip in either language, e.g. `["RS-P01", "PY-Q03"]` |
-| `refactorsense.maxNestingDepth` | 3 | Threshold for RS-Q01 / PY-Q01 |
-| `refactorsense.maxMethodLines` | 30 | Threshold for RS-Q02 (Java method length) |
-| `refactorsense.maxFunctionLines` | 30 | Threshold for PY-Q02 (Python function length) |
-| `refactorsense.maxParameters` | 4 | Threshold for RS-Q06 / PY-Q06 |
-| `refactorsense.maxComplexity` | 10 | Threshold for RS-Q07 / PY-Q07 |
+| `refactorsense.minPassCount` | 2 | Minimum distinct PASSED cases required to allow Run |
+| `refactorsense.ollama.baseUrl` | `http://localhost:11434` | Ollama API endpoint |
+| `refactorsense.ollama.model` | `qwen2.5-coder:7b` | Model for case generation |
 
-All settings apply on the next Run or save. No window reload is needed.
+## Validation Semantics
+
+### Evidence Classification
+- **PASSED**: Static evidence directly matches the allowed condition
+  - Example: Code has `if (patientId == null) throw` matching `patientId != null`
+- **FAILED**: Static evidence contradicts the allowed condition
+  - Example: Code has `if (patientId != null) throw` (inverse) matching `patientId != null`
+- **UNVERIFIED**: Pattern not found, engine doesn't support it, or evidence is ambiguous
+  - Example: Complex expression, state-dependent check, or no matching guard
+
+### Bounded Patterns (Python)
+- Null/blank checks (non-trim, trim-first, compound)
+- Inclusive/exclusive numeric ranges with whole-number type checks
+- Boolean membership (is/is not in collection)
+- Specific approval/authorization checks
+- State update contracts (via assistant)
+
+### Narrower Patterns (Java)
+- Simple numeric comparisons (parameter only)
+- Null checks
+- Direct rejection guards (throws)
+- Not yet: complex types, collections, method calls, state updates
 
 ## Known Limitations
-- Rules are pattern checks on the syntax tree, with no full type analysis, so
-  they can occasionally flag acceptable code or miss unusual code.
-- Programs run as a single file. Projects with many files, packages or external
-  libraries may pass the gate and then fail to compile in the terminal.
-- RefactorSense does not replace the Java compiler or Python interpreter, and it
-  does not find logic bugs.
 
-## Requirements
-- Kiro or VS Code 1.85 or later
-- JDK 11 or later, to run Java files with `java File.java`
-- Python 3, to run Python files
+1. **Static analysis only**: No runtime type inference or dynamic behavior verification
+2. **AI generation nondeterminism**: Same requirements may generate slightly different cases on rerun
+3. **Java scope narrower than Python**: Missing collection operations, enum patterns, complex type checks
+4. **Module ambiguity**: Code referencing multiple modules may need disambiguation
+5. **Stale data**: Requirement fingerprints change → old cases rejected; refresh required
+6. **Unsupported patterns**: Arbitrary formulas, cross-method contracts, loop invariants
+7. **Gate threshold**: Minimum 2 passes doesn't prove full requirement correctness
+8. **Cursor independence trade-off**: Can't verify code requiring exact cursor position/context
+
+## Commands
+
+| Command | Shortcut | Description |
+|---|---|---|
+| RefactorSense: Import Requirements | — | Load requirements from file into workspace |
+| RefactorSense: Generate Test Cases | — | Use Ollama to generate candidate cases |
+| RefactorSense: View Cases | — | Open Cases panel in sidebar |
+| RefactorSense: Run Current File | — | Validate and execute if gate passes |
+| RefactorSense: Analyse Current File | — | Validate without running |
 
 ## Development
-```
-npm install
-npm run build
-npm test
-npm run package
-```
-Press F5 to open the Extension Development Host.
 
-Developed by Shahbaz Rizvi
+```bash
+# Install dependencies
+npm ci
+
+# Type check
+npm run typecheck
+
+# Run all tests (358 passed, 1 skipped expected)
+npm test
+
+# Build
+npm run build
+
+# Package VSIX
+npm run package
+
+# Launch Extension Development Host (F5 in VS Code)
+```
+
+### Test Suites (42 files, 359 tests)
+- `test/ai/` — Case generation and semantic validation
+- `test/validation/` — Pattern matching, evidence classification (Phase 05A/B/C)
+- `test/integration/` — Hospital and Inventory examples
+- `test/validation/batch1-*.test.ts` — Python contract safety
+- `test/validation/phase05c*.test.ts` — Cursor independence, reversed ranges
+
+### Samples
+- `samples/requirements/hospital.json` — 12 requirements, 4 modules
+- `samples/requirements/inventory.json` — 24 requirements, 6 modules
+- `samples/java/HospitalAdmissionSystem.java` — Example with entry guards
+- `samples/python/PatientDischarge.py` — Example with discharge logic
+- `samples/java/{good,medium,bad}.java` — Syntax and structure tests
+- `samples/python/{good,medium,bad}.py` — Python equivalents
+
+## Verification Status
+
+**Current baseline** (commit 33c25c1, v2.1.7):
+- Tests: 358 passed | 1 skipped | 0 failed ✅
+- Build: Success ✅
+- Typecheck: 0 errors ✅
+
+**Supported requirement domains**: Hospital Management, Inventory Management (fixture examples)
+
+**Outstanding defects**: See docs/CURRENT_STATUS.md
+
+## Next Steps
+
+**Phase 06**: Java validation parity and cross-domain generalization
+- Expand Java pattern support (collections, enums, exceptions, state updates)
+- Generalize contract patterns beyond Hospital/Inventory
+- Add adversarial negative tests
+- Verify generation on new domains with real Ollama
+
+## License
+
+UNLICENSED (see LICENSE file)
+
+## Author
+
+Shahbaz Rizvi
+
+---
+
+**For detailed architecture, design decisions, testing guide, and current defects, see the docs/ folder.**
