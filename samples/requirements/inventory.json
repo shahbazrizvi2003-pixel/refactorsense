@@ -1,0 +1,205 @@
+{
+  "name": "Inventory Management System",
+  "description": "Comprehensive inventory tracking and fulfillment system for multi-warehouse distribution.",
+  "problemStatement": "Prevent inventory errors, stockouts, overstocking, and incorrect shipment fulfillment.",
+  "actors": [
+    {
+      "id": "ACT-01",
+      "name": "Warehouse Manager",
+      "description": "Manages warehouse stock levels and inventory operations"
+    },
+    {
+      "id": "ACT-02",
+      "name": "Order Fulfillment Specialist",
+      "description": "Processes and ships customer orders"
+    },
+    {
+      "id": "ACT-03",
+      "name": "Inventory Analyst",
+      "description": "Monitors inventory metrics and trends"
+    },
+    {
+      "id": "ACT-04",
+      "name": "Purchasing Manager",
+      "description": "Manages supplier orders and replenishment"
+    }
+  ],
+  "modules": [
+    {
+      "id": "MOD-01",
+      "name": "Stock Receipt",
+      "description": "Receiving and cataloging new inventory from suppliers"
+    },
+    {
+      "id": "MOD-02",
+      "name": "Stock Tracking",
+      "description": "Real-time inventory level monitoring and updates"
+    },
+    {
+      "id": "MOD-03",
+      "name": "Order Fulfillment",
+      "description": "Processing and shipping customer orders"
+    },
+    {
+      "id": "MOD-04",
+      "name": "Inventory Adjustment",
+      "description": "Adjusting inventory for shrinkage, damage, and corrections"
+    },
+    {
+      "id": "MOD-05",
+      "name": "Warehouse Management",
+      "description": "Bin allocation and physical warehouse operations"
+    },
+    {
+      "id": "MOD-06",
+      "name": "Reporting",
+      "description": "Inventory metrics and analytics"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "REQ-01",
+      "moduleId": "MOD-01",
+      "kind": "businessRule",
+      "text": "Received quantity must be greater than zero"
+    },
+    {
+      "id": "REQ-02",
+      "moduleId": "MOD-01",
+      "kind": "acceptanceCriterion",
+      "text": "Unit price must not be negative"
+    },
+    {
+      "id": "REQ-03",
+      "moduleId": "MOD-01",
+      "kind": "precondition",
+      "text": "Supplier identifier is present and valid"
+    },
+    {
+      "id": "REQ-04",
+      "moduleId": "MOD-01",
+      "kind": "postcondition",
+      "text": "Successful receipt creates exactly one warehouse record"
+    },
+    {
+      "id": "REQ-05",
+      "moduleId": "MOD-02",
+      "kind": "businessRule",
+      "text": "Current stock level must be greater than or equal to zero"
+    },
+    {
+      "id": "REQ-06",
+      "moduleId": "MOD-02",
+      "kind": "acceptanceCriterion",
+      "text": "Reserved stock cannot exceed total stock"
+    },
+    {
+      "id": "REQ-07",
+      "moduleId": "MOD-02",
+      "kind": "useCase",
+      "text": "Track inventory level changes in real time"
+    },
+    {
+      "id": "REQ-08",
+      "moduleId": "MOD-03",
+      "kind": "businessRule",
+      "text": "Order quantity must be less than or equal to available stock"
+    },
+    {
+      "id": "REQ-09",
+      "moduleId": "MOD-03",
+      "kind": "acceptanceCriterion",
+      "text": "Reject orders with zero or negative quantity"
+    },
+    {
+      "id": "REQ-10",
+      "moduleId": "MOD-03",
+      "kind": "precondition",
+      "text": "Customer order reference exists before fulfillment"
+    },
+    {
+      "id": "REQ-11",
+      "moduleId": "MOD-03",
+      "kind": "postcondition",
+      "text": "Successful fulfillment decreases inventory by order quantity"
+    },
+    {
+      "id": "REQ-12",
+      "moduleId": "MOD-04",
+      "kind": "businessRule",
+      "text": "Adjustment reason code must be one of: damage, shrinkage, miscount, correction"
+    },
+    {
+      "id": "REQ-13",
+      "moduleId": "MOD-04",
+      "kind": "acceptanceCriterion",
+      "text": "Damage reason requires damage quantity greater than zero"
+    },
+    {
+      "id": "REQ-14",
+      "moduleId": "MOD-04",
+      "kind": "useCase",
+      "text": "Record inventory adjustments with reason codes"
+    },
+    {
+      "id": "REQ-15",
+      "moduleId": "MOD-05",
+      "kind": "businessRule",
+      "text": "Bin capacity must not exceed maximum warehouse limit"
+    },
+    {
+      "id": "REQ-16",
+      "moduleId": "MOD-05",
+      "kind": "acceptanceCriterion",
+      "text": "Reject bin assignments to full or over-capacity bins"
+    },
+    {
+      "id": "REQ-17",
+      "moduleId": "MOD-05",
+      "kind": "precondition",
+      "text": "Bin identifier is unique within warehouse"
+    },
+    {
+      "id": "REQ-18",
+      "moduleId": "MOD-05",
+      "kind": "useCase",
+      "text": "Allocate inventory items to warehouse bins"
+    },
+    {
+      "id": "REQ-19",
+      "moduleId": "MOD-06",
+      "kind": "businessRule",
+      "text": "Report generation requires at least one inventory transaction"
+    },
+    {
+      "id": "REQ-20",
+      "moduleId": "MOD-06",
+      "kind": "acceptanceCriterion",
+      "text": "Inventory turnover ratio must be non-negative"
+    },
+    {
+      "id": "REQ-21",
+      "moduleId": "MOD-06",
+      "kind": "useCase",
+      "text": "Generate daily inventory variance reports"
+    },
+    {
+      "id": "REQ-22",
+      "moduleId": "MOD-02",
+      "kind": "businessRule",
+      "text": "Reorder point must be less than maximum stock level"
+    },
+    {
+      "id": "REQ-23",
+      "moduleId": "MOD-02",
+      "kind": "precondition",
+      "text": "Product SKU is registered in catalog"
+    },
+    {
+      "id": "REQ-24",
+      "moduleId": "MOD-06",
+      "kind": "postcondition",
+      "text": "Report archive increases by exactly one document per generation"
+    }
+  ]
+}
