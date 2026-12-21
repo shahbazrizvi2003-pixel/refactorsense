@@ -1,127 +1,258 @@
-# Tasks: RefactorSense POC
+# Tasks & Roadmap: RefactorSense v2.1.7 → v3.0
 
-## Milestone 0: Setup
-- [x] 0.1 Update CLAUDE.md — Java+Python, 18 rules, docs/ paths
-- [x] 0.2 Baseline pass-count snapshot test
-- [x] 0.3 Remove npm-install.log from repo
+## Current Status (v2.1.7)
 
-## Milestone 1: Project setup
-- [x] 1.1 Scaffold extension. Verify: "Hello" command runs in Kiro
-- [x] 1.2 Package `.vsix` and install in Kiro
-- [x] 1.3 Set up Vitest with one passing test
+**Baseline**: ✅ PASSING
+- Tests: 358 passed | 1 skipped | 0 failed
+- Build: Success
+- Typecheck: 0 errors
 
-## Milestone 2: Parser
-- [x] 2.1 Load web-tree-sitter + Java WASM grammar
-- [x] 2.2 Detect syntax errors with line and message
-- [x] 2.3 WASM loads when bundled (import.meta.url CJS fix)
-- [x] 2.4 Load Python WASM grammar
-- [x] 2.5 Shared runtime init (one Parser.init() per process)
+**Domains**: Hospital Management (Python-first), Inventory Management (Python good/bad fixtures)
 
-## Milestone 3: Java rules
-- [x] 3.1 Rule, Finding, RuleResult types + registry
-- [x] 3.2 RS-P01 string concatenation in a loop
-- [x] 3.3 RS-Q03 empty catch block
-- [x] 3.4 RS-Q06 parameter count
-- [x] 3.5 RS-Q02 method length
+**Supported Patterns**:
+- Python: Null/blank, ranges, type checks, membership, state updates (Phase 05 complete)
+- Java: Null checks, numeric boundaries, rejection guards (narrower scope)
 
-## Milestone 4: Gate and Run wrapper
-- [x] 4.1 Gate evaluator with boundary tests
-- [x] 4.2 Loader for active Java or Python file
-- [x] 4.3 `refactorsense.run` command (parse → check → gate → run/block)
-- [x] 4.4 Runner: `java File.java` or `python file.py`
-- [x] 4.5 Logger (Output channel — Debugging interface)
+---
 
-## Milestone 5: Side panel UI
-- [x] 5.1 Webview with Allowed/Blocked header and X of N passed
-- [x] 5.2 Passed/Failed lists with rule ID, reason, line
-- [x] 5.3 Click failure to jump to line
-- [x] 5.4 Parse error and "not a supported file" states
-- [x] 5.5 Language badge (☕ Java / 🐍 Python)
-- [x] 5.6 Light and dark theme via VS Code CSS variables
+## Phase 06: Java Validation Parity & Cross-Domain Generalization
 
-## Milestone 6: Remaining Java rules
-- [x] 6.1 RS-Q01 nesting depth
-- [x] 6.2 RS-Q07 cyclomatic complexity
-- [x] 6.3 RS-Q04 unused imports
-- [x] 6.4 RS-Q05 magic numbers
-- [x] 6.5 RS-P02 contains() in a loop
-- [x] 6.6 RS-P03 autoboxing in a loop
+**Goal**: Expand Java support to match Python; generalize patterns to new domains
 
-## Milestone 6b: Python rules (8 rules)
-- [x] 6b.1 PY-P01 string concatenation in a loop
-- [x] 6b.2 PY-Q01 nesting depth
-- [x] 6b.3 PY-Q02 function length
-- [x] 6b.4 PY-Q03 no bare except clauses
-- [x] 6b.5 PY-Q04 unused imports
-- [x] 6b.6 PY-Q05 magic numbers
-- [x] 6b.7 PY-Q06 parameter count
-- [x] 6b.8 PY-Q07 cyclomatic complexity
+**Timeline**: 2-3 weeks (estimated)
 
-## Milestone 7: Customization
-- [x] 7.1 Settings in package.json (minPassCount, disabledRules, thresholds)
-- [x] 7.2 Read settings on every Run — no reload needed
-- [x] 7.3 Test: changing minPassCount changes the gate result
+### Phase 06.1: Java Pattern Expansion
 
-## Milestone 8: Demo readiness
-- [x] 8.1 Java demo files: good (10/10), medium (6/10), bad (0/10), StudentGradeManager (0/10)
-- [x] 8.2 Python demo files: good (8/8), medium (5/8), bad (0/8)
-- [x] 8.3 End-to-end smoke tests for both languages
-- [x] 8.4 Final `.vsix` installed in Kiro and demo rehearsed
-- [x] 8.5 Varied pass-count fixtures (Java 10/8/5/2/0, Python 8/6/4/2/0)
+**Task 1.1: Instance Field Validation**
+- **What**: Support `this.field >= threshold` guards (not just parameters)
+- **Impact**: HospitalAdmissionSystem can use `this.currentAdmissions` instead of parameter
+- **Effort**: 2-3 hours
+- **Files**:
+  - src/validation/evidence.ts (extend pattern matching)
+  - test/validation/entry-guard.test.ts (add field tests)
+- **Status**: Not started
 
-## Phase 1: Confirmed bug fixes
-- [x] 1.1 Python syntax errors now block execution
-- [x] 1.2 Python disabledRules respected
-- [x] 1.3 PY-P01 category = performance
-- [x] 1.4 RS-Q04 wildcard imports not flagged
-- [x] 1.5 RS-P02 type-aware — only flags List/ArrayList/LinkedList/Vector
-- [x] 1.6 RS-P01 and RS-P03 scoped per method
-- [x] 1.7 RS-P03 flags c++, c--, compound assignments
-- [x] 1.8 RS-P01 LHS-type check prevents false positives
-- [x] 1.9 PY-P01 scoped per function
-- [x] 1.10 RS-Q05 case labels not flagged; sample files corrected
+**Task 1.2: Collection Membership**
+- **What**: Validate `.contains()`, `.add()`, collection state changes
+- **Example**: `if (!admissions.contains(patientId)) throw...`
+- **Effort**: 4-6 hours
+- **Files**:
+  - src/validation/evidence.ts (new patterns)
+  - test/validation/extended-patterns.test.ts (add collection tests)
+- **Status**: Not started
 
-## Phase 3: Test quality
-- [x] 3.1 Exact assertions — replaced weak toBeGreaterThan(0) with exact counts and lines
-- [x] 3.3 Pure analyze() function extracted — testable without VS Code
+**Task 1.3: Enum Validation**
+- **What**: Check enum values match allowed set
+- **Example**: `if (!Status.VALID.contains(status)) throw...`
+- **Effort**: 3-4 hours
+- **Files**:
+  - src/validation/evidence.ts
+  - test/validation/patterns.test.ts
+- **Status**: Not started
 
-## Phase 5: Documentation
-- [x] 5.1 PRD.md — 18 rules, Java+Python, correct acceptance criteria
-- [x] 5.2 ARCHITECTURE.md — analyze.ts, test counts, Python support
-- [x] 5.3 TASKS.md — this file
-- [x] 5.4 DEMO_SCRIPT.md — Python scenes, correct vsix version, 18 rules
-- [x] 5.5 DECISIONS.md — all design decisions recorded
-- [x] 5.6 KNOWN_LIMITATIONS.md — single-file, no type resolution, except Exception: pass
+**Task 1.4: Exception Type Validation**
+- **What**: Verify specific exception types thrown
+- **Example**: `if (x < 0) throw new IllegalArgumentException(...)`
+- **Effort**: 2-3 hours
+- **Files**:
+  - src/validation/evidence.ts
+  - test/validation/safety.test.ts
+- **Status**: Not started
 
-## Phase 6: Post-audit fixes
-- [x] 6.1 Run target comes from visible editors — a closed tab is never analysed or executed
-- [x] 6.2 Save is analysis-only — the program runs only on an explicit Run
-- [x] 6.3 Cancelling Open & Run returns the panel to idle (no stuck "Opening file…")
-- [x] 6.4 `good.py` is truly 8/8; Python class constants are recognised by PY-Q05
-- [x] 6.5 PY-Q02 line count fixed (off-by-two) and `maxFunctionLines` setting wired up
-- [x] 6.6 RS-P02 scoped per method — Set/List with the same name no longer collide
-- [x] 6.7 RS-P01 and RS-P02 check nested and local classes
-- [x] 6.8 PY-Q04 handles multi-name and aliased imports
-- [x] 6.9 PY-Q07 ignores `with`, counts `match` arms, measures nested functions separately
-- [x] 6.10 RS-Q07 does not count `default:` or anonymous-class branches in the outer method
-- [x] 6.11 RS-Q05 ignores interface and final-field constants
-- [x] 6.12 Click-to-jump opens the last analysed file, not whatever is active
-- [x] 6.13 Runner reuses one terminal; `retainContextWhenHidden` moved to the provider option
-- [x] 6.14 `.vscodeignore` excludes stray workspace files
-- [x] 6.15 Extension-layer tests: save never runs, Run does, closed file is not run, cancel resets panel
-- [x] 6.16 Exact pass-count assertions in demo/analyze tests
+**Subtotal Phase 06.1**: ~12-16 hours
 
-## Phase 7: Demo-reliability fixes
-- [x] 7.1 Run saves a dirty file first (with a Save & Run prompt) so the gate and the program see the same code
-- [x] 7.2 Runner starts in the file's own directory — relative paths no longer write to the workspace root
-- [x] 7.3 A background save refreshes its own diagnostics without replacing the panel's current file
-- [x] 7.4 A second Run while analysis is busy shows a message instead of looking frozen
-- [x] 7.5 RS-Q01 treats `else if` as the same nesting level and resets depth inside methods/lambdas
-- [x] 7.6 `.gitignore` covers generated demo/test artefacts (`grades_clean.txt`, `test-output.txt`, `refactorsense-all-files/`)
-- [x] 7.7 Baseline snapshot regenerated: every sample count is intentional, no stale "known bug" assertions
+---
 
-## Final state
-- **202 tests passing** across 44 test files
-- **18 rules**: 10 Java (RS-P01..RS-Q07) + 8 Python (PY-P01..PY-Q07)
-- **Version**: 1.0.3
-- **VSIX**: refactorsense-1.0.3.vsix
+### Phase 06.2: Cross-Domain Generalization
+
+**Task 2.1: Template Pattern Library**
+- **What**: Extract Hospital/Inventory patterns into reusable components
+- **Goal**: Make it easy to add new domains without code changes
+- **Effort**: 4-6 hours
+- **Files**:
+  - src/ai/generator.ts (refactor prompt templates)
+  - src/validation/evidence.ts (generic pattern registry)
+  - docs/EXTENDING.md (new: how to add domain)
+- **Status**: Not started
+
+**Task 2.2: New Domain: E-commerce (Example)**
+- **What**: Create sample requirements and fixtures for e-commerce (product, cart, order, payment)
+- **Goal**: Prove generalization works; 24 requirements across 4 modules
+- **Effort**: 6-8 hours
+- **Files**:
+  - samples/requirements/ecommerce.json (new)
+  - test/fixtures/batch-ecommerce/ (new: fixtures and cases)
+  - test/validation/batch-ecommerce.test.ts (new: tests)
+- **Status**: Not started
+
+**Task 2.3: CLI Smoke Test**
+- **What**: Automated end-to-end test: import → generate → validate → gate
+- **Goal**: Catch regressions across all domains
+- **Effort**: 3-4 hours
+- **Files**:
+  - scripts/smoke-test.ts (new)
+  - Makefile or package.json task
+- **Status**: Not started
+
+**Subtotal Phase 06.2**: ~13-18 hours
+
+---
+
+### Phase 06.3: Adversarial & Negative Testing
+
+**Task 3.1: False Positive Regression**
+- **What**: Ensure correct code passes; incorrect code fails (not passes)
+- **Effort**: 4-6 hours
+- **Files**:
+  - test/validation/negative-patterns.test.ts (new)
+  - Collect edge cases from real code
+- **Status**: Not started
+
+**Task 3.2: Ambiguous Case Handling**
+- **What**: Test cases where evidence is unclear; must stay UNVERIFIED
+- **Effort**: 2-3 hours
+- **Files**:
+  - test/validation/ambiguous-cases.test.ts (new)
+- **Status**: Not started
+
+**Task 3.3: Generation Quality Assurance**
+- **What**: Verify Ollama generates meaningful, non-contradictory cases
+- **Effort**: 3-4 hours
+- **Files**:
+  - test/ai/generation-quality.test.ts (new)
+- **Status**: Not started
+
+**Subtotal Phase 06.3**: ~9-13 hours
+
+---
+
+### Phase 06.4: Live Testing in IDE
+
+**Task 4.1: Fresh Ollama Generation**
+- **What**: Generate cases for Hospital/Inventory with real Ollama; compare to fixtures
+- **Effort**: 2-3 hours
+- **Status**: Not started
+
+**Task 4.2: IDE Workflow Verification**
+- **What**: Manual: import → generate → view → edit → validate → run
+- **Effort**: 2-3 hours
+- **Status**: Not started
+
+**Task 4.3: Multi-Workspace Testing**
+- **What**: Test workspace switching, stale data handling
+- **Effort**: 1-2 hours
+- **Status**: Not started
+
+**Subtotal Phase 06.4**: ~5-8 hours
+
+---
+
+## Phase 06 Summary
+
+**Total Effort**: ~40-55 hours (1-1.5 weeks, 1 developer)
+
+**Deliverables**:
+- ✅ Java field, collection, enum, exception validation
+- ✅ Generalized domain templates
+- ✅ E-commerce example domain
+- ✅ CLI smoke tests
+- ✅ Adversarial test suite
+- ✅ IDE workflow verification
+- ✅ Docs: EXTENDING.md, Phase 06 completion report
+
+**Gate for v3.0 Release**:
+- All Phase 06 tasks complete
+- Test suite green (expect 450+ tests)
+- Build & typecheck pass
+- VSIX verified with new patterns
+- Two+ working domains (Hospital, Inventory, E-commerce)
+- Java parity achieved for planned patterns
+
+---
+
+## Beyond Phase 06: Future Roadmap
+
+### Phase 07: Richer Diagnostics & Refactoring Hints
+- Provide "how to fix" suggestions alongside validation results
+- Build stamp and source versioning enhancements
+- IDE integration for quick fixes
+
+### Phase 08: Advanced Contracts
+- Cross-method state contracts
+- Loop invariants (bounded)
+- Arithmetic formula validation (bounded)
+
+### Phase 09: Scaling & Performance
+- Incremental validation (diff-based)
+- Parallel validation for multi-file projects
+- Caching and fingerprint optimizations
+
+### Phase 10: Ecosystem
+- Language extensions (C#, Go, Rust)
+- Cloud Ollama option (optional)
+- Team collaboration and requirement versioning
+
+---
+
+## Completed Tasks (v2.1.7)
+
+- ✅ Requirement import/validation/storage
+- ✅ Ollama integration (qwen2.5-coder:7b)
+- ✅ Case generation and fingerprinting
+- ✅ Python validation (Phase 05 complete)
+- ✅ Java basic patterns (Phase 04B baseline)
+- ✅ Cursor-independent validation (Phase 05C.2)
+- ✅ Gate logic (minimum 2 passes)
+- ✅ Hospital Management domain (24 requirements)
+- ✅ Inventory Management domain (24 requirements)
+- ✅ Sidebar UI with case grouping
+- ✅ Full test suite (358 tests passing)
+- ✅ Documentation (architecture, PRD, decisions, limitations, demo, testing)
+
+---
+
+## Open Issues (To Fix Before v3.0)
+
+### Defect Tracking
+
+| ID | Issue | Priority | Phase | Status |
+|---|---|---|---|---|
+| D-001 | Gate threshold inconsistency | Medium | 06 | Not started |
+| D-002 | Stale cache not cleared | Medium | 06 | Not started |
+| D-003 | Module ambiguity unresolved | Low | 06 | Not started |
+| D-004 | Legacy service not removed | Low | 06 | Not started |
+| D-005 | verify-package.js | ✅ FIXED | — | ✅ Commit 2c2106e |
+
+---
+
+## Development Checklist for Phase 06
+
+Before merging to main:
+- [ ] All Phase 06.1-4 tasks complete
+- [ ] 450+ tests passing (358 current + ~100 new)
+- [ ] Zero new defects introduced
+- [ ] Build succeeds, typecheck 0 errors
+- [ ] README/docs updated with Java parity notes
+- [ ] E-commerce fixtures verified end-to-end
+- [ ] VSIX regenerated and verified
+- [ ] Version bumped to v3.0.0
+- [ ] Release notes written
+- [ ] Previous VSIX (v2.1.7) backed up
+
+---
+
+## Next: Phase 06 Kickoff
+
+**Start Date**: 2026-12-21 (immediate)
+
+**First Tasks**:
+1. Create test fixtures for Phase 06.1 (instance fields, collections)
+2. Extend evidence.ts pattern matching
+3. Write tests for each new Java pattern
+4. Run suite → verify no regressions
+
+**Success Metric**: Phase 06.1 (Java expansion) complete with 50+ new tests passing
+
+---
+
+**Last Updated**: 2026-12 (v2.1.7, commit 2c2106e)
