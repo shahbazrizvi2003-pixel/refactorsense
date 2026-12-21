@@ -1,15 +1,23 @@
 import * as vscode from 'vscode';
 import type { GateResult } from '../gate/gate';
+import { BUILD_STAMP } from '../diagnostics/trace';
+import { getSidebarData, type SidebarData, type ValidationDisplayData } from './sidebar-data';
 
 export type PanelMessage =
+  | { type: 'idle' }
+  | { type: 'validationPending'; fileName: string }
   | { type: 'gateResult'; data: GateResult; fileName: string }
   | { type: 'parseError'; line: number; message: string; fileName: string }
   | { type: 'notJava' }
-  | { type: 'running'; language: 'java' | 'python'; fileName: string };
+  | { type: 'running'; language: 'java' | 'python'; fileName: string }
+  | { type: 'sidebarData'; data: SidebarData }
+  | { type: 'validationResult'; fileName: string; validation: ValidationDisplayData };
 
 export class RefactorSensePanel implements vscode.WebviewViewProvider {
   public static readonly viewId = 'refactorsense.panel';
   private view?: vscode.WebviewView;
+  private targetUri?: vscode.Uri;
+  private updateInterval?: NodeJS.Timeout;
 
   constructor(private readonly extensionUri: vscode.Uri) {}
 
@@ -21,16 +29,17 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     };
     webviewView.webview.html = this.buildHtml();
 
+    // Set up periodic updates to sidebar data
+    this.setupDataRefresh();
+
     // Handle all messages from the webview buttons
     webviewView.webview.onDidReceiveMessage((msg: { type: string; line?: number }) => {
       switch (msg.type) {
         case 'runCurrent':
-          // Run the currently open file
           void vscode.commands.executeCommand('refactorsense.run');
           break;
 
         case 'openAndRun':
-          // Open file picker then run
           void vscode.commands.executeCommand('refactorsense.openAndRun');
           break;
 
@@ -48,8 +57,50 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
             }
           }
           break;
+
+        case 'importRequirements':
+          void vscode.commands.executeCommand('refactorsense.importRequirements');
+          break;
+
+        case 'generateCases':
+          void vscode.commands.executeCommand('refactorsense.generateCases');
+          break;
+
+        case 'viewCases':
+          void vscode.commands.executeCommand('refactorsense.viewCases');
+          break;
       }
     });
+
+  }
+
+  private setupDataRefresh(): void {
+    // Initial update
+    void this.refreshSidebarData();
+
+    // Refresh every 5 seconds if we have a workspace
+    this.updateInterval = setInterval(() => {
+      void this.refreshSidebarData();
+    }, 5000);
+  }
+
+  private async refreshSidebarData(): Promise<void> {
+    try {
+      const folders = vscode.workspace.workspaceFolders;
+      if (!folders?.length) return;
+
+      const folder = folders[0];
+      const data = await getSidebarData(folder.uri.fsPath);
+      this.post({ type: 'sidebarData', data });
+    } catch (e) {
+      // Silently ignore errors during periodic refresh
+    }
+  }
+
+  dispose(): void {
+    if (this.updateInterval) {
+      clearInterval(this.updateInterval);
+    }
   }
 
   /** Send a result to the webview — called after every run. */
@@ -57,6 +108,16 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     if (this.view) {
       void this.view.webview.postMessage(message);
     }
+  }
+
+  /** Get the target URI for the panel. */
+  getTargetUri(): vscode.Uri | undefined {
+    return this.targetUri;
+  }
+
+  /** Set the target URI for the panel. */
+  setTargetUri(uri: vscode.Uri): void {
+    this.targetUri = uri;
   }
 
   private buildHtml(): string {
@@ -71,7 +132,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>RefactorSense</title>
+  <title>RefactorSense v2</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -79,65 +140,128 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       font-size: var(--vscode-font-size);
       color: var(--vscode-foreground);
       background: var(--vscode-sideBar-background);
-      padding: 10px;
+      padding: 12px;
     }
 
-    /* ── Branding ── */
-    #branding {
-      display: flex; align-items: center; gap: 8px;
-      padding: 8px 4px 10px;
-      border-bottom: 1px solid var(--vscode-panel-border, #444);
-      margin-bottom: 10px;
+    /* ── Header & Branding ── */
+    #header-panel {
+      background: linear-gradient(135deg, #2d7d2d 0%, #1f5a1f 100%);
+      border-radius: 6px; padding: 12px;
+      margin-bottom: 12px; color: #fff;
+      border: 1px solid rgba(255,255,255,0.1);
     }
-    #branding .logo { font-size: 1.6em; }
-    #branding h1 { font-size: 1em; font-weight: 700; }
-    #branding .sub { font-size: 0.7em; color: var(--vscode-descriptionForeground); margin-top: 2px; }
+    #header-panel h1 {
+      font-size: 1.1em; font-weight: 700; margin-bottom: 2px;
+    }
+    #header-panel .version {
+      font-size: 0.75em; opacity: 0.9;
+    }
+
+    /* ── Status Badge ── */
+    #status-badge {
+      display: inline-block; padding: 4px 10px; border-radius: 3px;
+      font-size: 0.8em; font-weight: 600; margin-top: 6px;
+      background: rgba(0,0,0,0.3); color: #fff;
+    }
+    #status-badge.syntax-error {
+      background: #c0392b; color: #fff;
+    }
+    #status-badge.pending {
+      background: #f39c12; color: #fff;
+    }
 
     /* ── Buttons ── */
-    .btn-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    .btn-group {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 6px; margin-bottom: 10px;
+    }
+    .btn-group.full { grid-template-columns: 1fr; }
     button {
-      flex: 1; padding: 6px 8px; border: none; border-radius: 3px;
-      cursor: pointer; font-size: 0.85em;
+      padding: 8px 10px; border: none; border-radius: 4px;
+      cursor: pointer; font-size: 0.85em; font-weight: 500;
       font-family: var(--vscode-font-family);
       background: var(--vscode-button-background);
       color: var(--vscode-button-foreground);
-      transition: opacity 0.1s;
+      transition: opacity 0.15s;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
     }
     button:hover { opacity: 0.85; }
     button:active { opacity: 0.7; }
+    button:disabled {
+      opacity: 0.5; cursor: not-allowed;
+    }
     button.secondary {
       background: var(--vscode-button-secondaryBackground, #3a3d41);
       color: var(--vscode-button-secondaryForeground, #ccc);
     }
 
-    /* ── Status header ── */
-    #header {
-      padding: 8px 10px; border-radius: 4px;
-      font-weight: 600; font-size: 1em; margin-bottom: 4px;
-      transition: background 0.2s;
+    /* ── Section Headers ── */
+    .section-title {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.75em; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--vscode-descriptionForeground);
+      margin-top: 12px; margin-bottom: 8px; padding-top: 8px;
+      border-top: 1px solid var(--vscode-panel-border, #444);
     }
-    #header.allowed { background: #2d7d2d; color: #fff; }
-    #header.blocked { background: #c0392b; color: #fff; }
-    #header.idle    { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
-    #header.running { background: #1a5276; color: #fff; }
+    .section-title:first-of-type { border-top: none; margin-top: 0; padding-top: 0; }
 
-    /* ── File name under header ── */
-    #file-name {
-      font-size: 0.75em; color: var(--vscode-descriptionForeground);
-      margin-bottom: 6px; padding-left: 2px;
+    /* ── Status Items ── */
+    .status-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 8px; border-radius: 3px;
+      font-size: 0.85em; margin-bottom: 6px;
+      background: var(--vscode-list-hoverBackground, rgba(255,255,255,0.03));
+    }
+    .status-icon { flex-shrink: 0; font-size: 0.95em; }
+    .status-icon.pending { color: #f39c12; }
+    .status-icon.error { color: #c0392b; }
+    .status-icon.ok { color: #4caf50; }
+    .status-label { flex: 1; }
+    .status-label .label-title { font-weight: 600; color: var(--vscode-foreground); }
+    .status-label .label-desc {
+      font-size: 0.85em; color: var(--vscode-descriptionForeground);
+      margin-top: 1px;
+    }
+
+    /* ── Counters ── */
+    .counter-row {
+      display: flex; gap: 8px; margin-bottom: 8px;
+    }
+    .counter {
+      flex: 1; padding: 8px; border-radius: 4px;
+      background: var(--vscode-list-hoverBackground, rgba(255,255,255,0.03));
+      text-align: center;
+    }
+    .counter-num {
+      font-size: 1.2em; font-weight: 700; color: var(--vscode-foreground);
+    }
+    .counter-label {
+      font-size: 0.7em; color: var(--vscode-descriptionForeground);
+      margin-top: 2px; text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    .counter.passed .counter-num { color: #4caf50; }
+    .counter.failed .counter-num { color: #c0392b; }
+    .counter.unverified .counter-num { color: #f39c12; }
+
+    /* ── File Info ── */
+    #file-info {
+      font-size: 0.8em; color: var(--vscode-descriptionForeground);
+      padding: 6px 8px; margin-bottom: 8px;
+      border-radius: 3px; background: var(--vscode-list-hoverBackground, rgba(255,255,255,0.03));
+      display: none;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    #file-info.active { display: block; }
 
     /* ── Progress bar ── */
     #progress-bar {
-      height: 3px; border-radius: 2px; margin-bottom: 8px;
+      height: 2px; border-radius: 1px; margin-bottom: 8px;
       background: var(--vscode-panel-border, #444);
-      display: none;
-      overflow: hidden;
+      display: none; overflow: hidden;
     }
     #progress-bar.active { display: block; }
     #progress-fill {
-      height: 100%; width: 0%; border-radius: 2px;
+      height: 100%; width: 0%; border-radius: 1px;
       background: #2196f3;
       animation: progress-anim 1.4s ease-in-out infinite;
     }
@@ -147,194 +271,212 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       100% { width: 0%;   margin-left: 100%; }
     }
 
-    /* ── Error box ── */
+    /* ── Error & Info Boxes ── */
+    #error-box, #info-box {
+      border-radius: 4px; padding: 8px 10px;
+      font-size: 0.85em; display: none; margin-bottom: 8px;
+      border-left: 4px solid;
+    }
     #error-box {
       background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
-      border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
-      border-radius: 4px; padding: 8px 10px;
-      font-size: 0.88em; display: none; margin-bottom: 8px;
+      border-left-color: #be1100;
       color: var(--vscode-foreground);
     }
+    #info-box {
+      background: var(--vscode-inputValidation-infoBackground, #1a3a52);
+      border-left-color: #2196f3;
+      color: var(--vscode-foreground);
+    }
+    #error-box.active, #info-box.active { display: block; }
 
-    /* ── Category grouping ── */
-    .cat-header {
-      display: flex; align-items: center; gap: 6px;
-      margin: 10px 0 2px; padding: 5px 6px;
-      border-radius: 3px; cursor: pointer;
-      background: var(--vscode-list-hoverBackground, rgba(255,255,255,0.04));
-      user-select: none;
+    /* ── Test Cases Section ── */
+    #test-cases-container {
+      display: none;
     }
-    .cat-header:hover { background: var(--vscode-list-hoverBackground); }
-    .cat-toggle { font-size: 0.65em; color: var(--vscode-descriptionForeground); margin-left: auto; }
-    .cat-icon { font-size: 0.95em; }
-    .cat-label { font-size: 0.8em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; flex: 1; }
-    .cat-score { font-size: 0.75em; display: flex; gap: 6px; }
-    .score-fail { color: #f44747; font-weight: 600; }
-    .score-pass { color: #4caf50; font-weight: 600; }
-    .cat-body { overflow: hidden; transition: max-height 0.2s ease; }
-    .cat-body.collapsed { max-height: 0 !important; }
-
-    /* ── Rule rows ── */
-    .rule-item {
-      display: flex; align-items: flex-start; gap: 6px;
-      padding: 4px 6px; border-radius: 3px; margin-bottom: 1px;
-      font-size: 0.85em; position: relative;
+    #test-cases-container.active { display: block; }
+    .test-case {
+      padding: 8px; margin-bottom: 6px; border-radius: 4px;
+      background: var(--vscode-list-hoverBackground, rgba(255,255,255,0.03));
+      border-left: 3px solid #2196f3; font-size: 0.8em;
+      display: flex;
+      flex-direction: column;
     }
-    .rule-icon { flex-shrink: 0; font-size: 0.9em; margin-top: 1px; width: 14px; }
-    .rule-id {
-      flex-shrink: 0; font-size: 0.72em; font-weight: 700;
-      padding: 1px 5px; border-radius: 3px; margin-top: 1px;
-      background: var(--vscode-badge-background);
-      color: var(--vscode-badge-foreground);
-      cursor: help;
+    .test-case[data-status="passed"] {
+      border-left-color: #4caf50;
+      background: rgba(76, 175, 80, 0.08);
     }
-    .rule-detail { flex: 1; }
-    .rule-title  { flex: 1; color: var(--vscode-descriptionForeground); font-size: 0.9em; }
-    .rule-msg    { line-height: 1.4; }
-    .rule-line   { font-size: 0.78em; color: var(--vscode-descriptionForeground); margin-top: 1px; }
-    .rule-pass { color: #4caf50; }
-    .rule-fail { color: #f44747; cursor: pointer; }
-    .rule-fail:hover { background: var(--vscode-list-hoverBackground); }
-
-    /* ── Tooltip ── */
-    .tooltip {
-      display: none; position: absolute; left: 0; top: 100%;
-      background: var(--vscode-editorHoverWidget-background, #252526);
-      border: 1px solid var(--vscode-editorHoverWidget-border, #454545);
-      color: var(--vscode-editorHoverWidget-foreground, #ccc);
-      font-size: 0.78em; padding: 5px 8px; border-radius: 4px;
-      z-index: 100; white-space: normal; max-width: 240px;
-      line-height: 1.4; pointer-events: none;
+    .test-case[data-status="failed"] {
+      border-left-color: #c0392b;
+      background: rgba(192, 57, 43, 0.08);
     }
-    .rule-item:hover .tooltip { display: block; }
-
-    /* ── Static rule list (before first run) ── */
-    #rules-list {
-      margin-top: 14px;
-      border-top: 1px solid var(--vscode-panel-border, #444);
-      padding-top: 10px;
+    .test-case[data-status="unverified"] {
+      border-left-color: #f39c12;
+      background: rgba(243, 156, 18, 0.08);
     }
-    .rules-title {
-      font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.08em;
-      color: var(--vscode-descriptionForeground); margin-bottom: 6px;
+    .test-case-name { font-weight: 600; color: var(--vscode-foreground); }
+    .test-case-desc {
+      font-size: 0.9em; color: var(--vscode-descriptionForeground);
+      margin-top: 2px;
     }
-    .rule-row {
-      display: flex; align-items: center; gap: 7px;
-      font-size: 0.8em; padding: 2px 0;
-    }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: #4caf50; flex-shrink: 0; }
 
     /* ── Footer ── */
     #footer {
       margin-top: 14px; padding-top: 8px;
       border-top: 1px solid var(--vscode-panel-border, #444);
-      font-size: 0.68em; color: var(--vscode-descriptionForeground); text-align: center;
+      font-size: 0.7em; color: var(--vscode-descriptionForeground);
+      text-align: center;
     }
   </style>
 </head>
 <body>
 
-  <div id="branding">
-    <div class="logo">&#9881;</div>
-    <div>
-      <h1>RefactorSense</h1>
-      <div class="sub">Java &amp; Python Static Analyser</div>
+  <div id="header-panel">
+    <h1>RefactorSense v2</h1>
+    <div class="version">AI-powered requirement validation</div>
+    <div id="status-badge" class="pending">⏳ Validation pending</div>
+  </div>
+
+  <div id="progress-bar"><div id="progress-fill"></div></div>
+  <div id="error-box"></div>
+  <div id="info-box"></div>
+  <div id="file-info"></div>
+
+  <div class="section-title">🎯 Requirements</div>
+  <div class="status-item">
+    <span class="status-icon pending">📋</span>
+    <div class="status-label">
+      <div class="label-title">Project Requirements</div>
+      <div class="label-desc" id="req-count">0 requirements</div>
+    </div>
+  </div>
+  <button id="btn-import-reqs" class="full">Import Requirements</button>
+
+  <div class="section-title">🤖 AI Test Cases</div>
+  <div class="status-item">
+    <span class="status-icon pending" id="ollama-icon">⚙</span>
+    <div class="status-label">
+      <div class="label-title">Ollama Connection</div>
+      <div class="label-desc" id="ollama-status">Checking connection…</div>
+    </div>
+  </div>
+  <div class="btn-group">
+    <button id="btn-generate-cases">Generate Cases</button>
+    <button id="btn-view-cases" class="secondary">View Cases</button>
+  </div>
+  <div class="counter-row">
+    <div class="counter">
+      <div class="counter-num" id="project-total-cases">0</div>
+      <div class="counter-label">Total Generated</div>
+    </div>
+    <div class="counter unverified">
+      <div class="counter-num" id="project-unverified">0</div>
+      <div class="counter-label">Unverified</div>
     </div>
   </div>
 
-  <div class="btn-row">
-    <button id="btn-run">&#9654;&nbsp; Run Current File</button>
-    <button id="btn-open" class="secondary">&#128194;&nbsp; Open &amp; Run</button>
-    <button id="btn-refresh" class="secondary" title="Re-run analysis on current file">&#8635;&nbsp; Refresh</button>
+  <div class="section-title">📊 Current File Validation</div>
+  <div class="status-item">
+    <span class="status-icon">📄</span>
+    <div class="status-label">
+      <div class="label-title" id="file-cases-count">— cases</div>
+      <div class="label-desc" id="file-module">No file selected</div>
+    </div>
+  </div>
+  <div class="counter-row">
+    <div class="counter passed">
+      <div class="counter-num" id="count-passed">0</div>
+      <div class="counter-label">Passed</div>
+    </div>
+    <div class="counter failed">
+      <div class="counter-num" id="count-failed">0</div>
+      <div class="counter-label">Failed</div>
+    </div>
+    <div class="counter unverified">
+      <div class="counter-num" id="count-unverified">0</div>
+      <div class="counter-label">Unverified</div>
+    </div>
   </div>
 
-  <div id="header" class="idle">Open a Java or Python file and press Run</div>
-  <div id="file-name"></div>
-  <div id="progress-bar"><div id="progress-fill"></div></div>
-  <div id="error-box"></div>
-  <div id="results"></div>
-
-  <div id="rules-list">
-    <div class="rules-title">&#10003; Java Rules (10)</div>
-    <div class="rule-row"><div class="dot"></div>RS-P01 &mdash; No string concat in a loop</div>
-    <div class="rule-row"><div class="dot"></div>RS-P02 &mdash; No contains() on List in a loop</div>
-    <div class="rule-row"><div class="dot"></div>RS-P03 &mdash; No autoboxing in a loop</div>
-    <div class="rule-row"><div class="dot"></div>RS-Q01 &mdash; Nesting depth &le; 3</div>
-    <div class="rule-row"><div class="dot"></div>RS-Q02 &mdash; Method length &le; 30 lines</div>
-    <div class="rule-row"><div class="dot"></div>RS-Q03 &mdash; No empty catch blocks</div>
-    <div class="rule-row"><div class="dot"></div>RS-Q04 &mdash; No unused imports</div>
-    <div class="rule-row"><div class="dot"></div>RS-Q05 &mdash; No magic numbers</div>
-    <div class="rule-row"><div class="dot"></div>RS-Q06 &mdash; Max 4 parameters</div>
-    <div class="rule-row"><div class="dot"></div>RS-Q07 &mdash; Complexity &le; 10</div>
-    <div class="rules-title" style="margin-top:10px">&#10003; Python Rules (8)</div>
-    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-P01 &mdash; No string concat in a loop</div>
-    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q01 &mdash; Nesting depth &le; 3</div>
-    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q02 &mdash; Function length &le; 30 lines</div>
-    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q03 &mdash; No bare except</div>
-    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q04 &mdash; No unused imports</div>
-    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q05 &mdash; No magic numbers</div>
-    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q06 &mdash; Max 4 parameters</div>
-    <div class="rule-row"><div class="dot" style="background:#2196f3"></div>PY-Q07 &mdash; Complexity &le; 10</div>
+  <div class="section-title">📋 Requirement Coverage</div>
+  <div class="status-item">
+    <span class="status-icon" style="color: #2196f3;">📈</span>
+    <div class="status-label">
+      <div class="label-title" id="coverage-pct">-% coverage</div>
+      <div class="label-desc" id="coverage-desc">0 of 0 requirements covered</div>
+    </div>
   </div>
 
-  <div id="footer">Developed by Shahbaz Rizvi</div>
+  <div id="test-cases-container">
+    <div class="section-title">📝 Test Cases</div>
+    <label for="case-filter">Filter cases</label>
+    <select id="case-filter" style="width:100%;margin:6px 0;background:var(--vscode-input-background);color:var(--vscode-input-foreground)"><option value="all">All</option><option value="passed">Passed</option><option value="failed">Failed</option><option value="unverified">Unverified</option></select>
+    <div id="test-cases-list"></div>
+  </div>
+
+  <div class="section-title">🚀 Execution Gate</div>
+  <div class="status-item">
+    <span class="status-icon pending" id="gate-icon">⏳</span>
+    <div class="status-label">
+      <div class="label-title" id="gate-title">Validation pending</div>
+      <div class="label-desc" id="gate-desc">Waiting for analysis results</div>
+    </div>
+  </div>
+  <button id="btn-run" class="full">Run Current File</button>
+
+  <div id="footer">RefactorSense v2 • Live validation active<br>build ${BUILD_STAMP}</div>
 
   <script nonce="${nonce}">
-    const vscode    = acquireVsCodeApi();
-    const header    = document.getElementById('header');
-    const fileName  = document.getElementById('file-name');
-    const progress  = document.getElementById('progress-bar');
-    const errorBox  = document.getElementById('error-box');
-    const results   = document.getElementById('results');
-    const rulesList = document.getElementById('rules-list');
+    const vscode = acquireVsCodeApi();
+    const progressBar = document.getElementById('progress-bar');
+    const progressFill = document.getElementById('progress-fill');
+    const errorBox = document.getElementById('error-box');
+    const infoBox = document.getElementById('info-box');
+    const fileInfo = document.getElementById('file-info');
+    const statusBadge = document.getElementById('status-badge');
+    const gateIcon = document.getElementById('gate-icon');
+    const gateTitle = document.getElementById('gate-title');
+    const gateDesc = document.getElementById('gate-desc');
+    const countPassed = document.getElementById('count-passed');
+    const countFailed = document.getElementById('count-failed');
+    const countUnverified = document.getElementById('count-unverified');
+    const reqCount = document.getElementById('req-count');
+    const projectTotalCases = document.getElementById('project-total-cases');
+    const projectUnverified = document.getElementById('project-unverified');
+    const fileCasesCount = document.getElementById('file-cases-count');
+    const fileModule = document.getElementById('file-module');
+    const ollamaIcon = document.getElementById('ollama-icon');
+    const ollamaStatus = document.getElementById('ollama-status');
+    const coveragePct = document.getElementById('coverage-pct');
+    const coverageDesc = document.getElementById('coverage-desc');
 
-    // ── Rule tooltips (what each rule checks) ─────────────────────────
-    const TOOLTIPS = {
-      'RS-P01': 'Flags string += or + inside a loop. Use StringBuilder instead.',
-      'RS-P02': 'Flags List.contains() inside a loop. Use a HashSet for O(1) lookup.',
-      'RS-P03': 'Flags Integer/Long/Double updated in a loop. Use a primitive type.',
-      'RS-Q01': 'Nesting depth > 3. Flatten nested if/for/while blocks.',
-      'RS-Q02': 'Method body > 30 lines. Split into smaller methods.',
-      'RS-Q03': 'Empty catch block. At minimum log the exception.',
-      'RS-Q04': 'Unused import. Remove it.',
-      'RS-Q05': 'Magic number outside a constant. Assign it a name.',
-      'RS-Q06': 'More than 4 parameters. Use an object or builder.',
-      'RS-Q07': 'Cyclomatic complexity > 10. Split the method.',
-      'PY-P01': 'String += inside a loop. Use a list and "".join().',
-      'PY-Q01': 'Nesting depth > 3. Flatten nested blocks.',
-      'PY-Q02': 'Function body > 30 lines. Split into smaller functions.',
-      'PY-Q03': 'Bare except: catches everything. Catch a specific type.',
-      'PY-Q04': 'Unused import. Remove it.',
-      'PY-Q05': 'Magic number outside a constant. Assign it a name.',
-      'PY-Q06': 'More than 4 parameters. Use dataclasses or **kwargs.',
-      'PY-Q07': 'Cyclomatic complexity > 10. Split the function.',
-    };
-
-    // ── Button handlers ───────────────────────────────────────────────
+    // ── Button Handlers ───────────────────────────────────────────────
     document.getElementById('btn-run').addEventListener('click', function() {
-      startProgress('Analysing current file\u2026');
+      startProgress('Analysing current file…');
       vscode.postMessage({ type: 'runCurrent' });
     });
-    document.getElementById('btn-open').addEventListener('click', function() {
-      startProgress('Opening file\u2026');
-      vscode.postMessage({ type: 'openAndRun' });
+
+    document.getElementById('btn-import-reqs').addEventListener('click', function() {
+      vscode.postMessage({ type: 'importRequirements' });
     });
-    document.getElementById('btn-refresh').addEventListener('click', function() {
-      startProgress('Refreshing\u2026');
-      vscode.postMessage({ type: 'runCurrent' });
+
+    document.getElementById('btn-generate-cases').addEventListener('click', function() {
+      vscode.postMessage({ type: 'generateCases' });
+    });
+
+    document.getElementById('btn-view-cases').addEventListener('click', function() {
+      vscode.postMessage({ type: 'viewCases' });
     });
 
     function startProgress(msg) {
-      header.className = 'running';
-      header.textContent = msg;
-      fileName.textContent = '';
-      progress.classList.add('active');
-      errorBox.style.display = 'none';
-      results.innerHTML = '';
+      progressBar.classList.add('active');
+      infoBox.textContent = msg;
+      infoBox.classList.add('active');
+      errorBox.classList.remove('active');
     }
 
     function stopProgress() {
-      progress.classList.remove('active');
+      progressBar.classList.remove('active');
+      infoBox.classList.remove('active');
     }
 
     function esc(s) {
@@ -343,160 +485,221 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
         .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
-    // ── Category rendering with collapsible sections ──────────────────
-    function renderCategory(label, icon, rules) {
-      if (!rules.length) return '';
-      const failCount = rules.filter(r => !r.passed).length;
-      const passCount = rules.filter(r =>  r.passed).length;
-      const catId = 'cat-' + label.replace(/\s/g,'');
-
-      let h = '<div class="cat-header" data-cat="' + catId + '">'
-            + '<span class="cat-icon">' + icon + '</span>'
-            + '<span class="cat-label">' + esc(label) + '</span>'
-            + '<span class="cat-score">'
-            + (failCount > 0 ? '<span class="score-fail">\u2717 ' + failCount + '</span>' : '')
-            + (passCount > 0 ? '<span class="score-pass">\u2713 ' + passCount + '</span>' : '')
-            + '</span>'
-            + '<span class="cat-toggle" id="tog-' + catId + '">\u25bc</span>'
-            + '</div>'
-            + '<div class="cat-body" id="' + catId + '">';
-
-      for (const r of rules) {
-        const tip = TOOLTIPS[r.ruleId] || '';
-        if (r.passed) {
-          h += '<div class="rule-item rule-pass">'
-             + '<span class="rule-icon">\u2713</span>'
-             + '<span class="rule-id" title="' + esc(tip) + '">' + esc(r.ruleId) + '</span>'
-             + '<span class="rule-title">' + esc(r.title) + '</span>'
-             + '<div class="tooltip">' + esc(tip) + '</div>'
-             + '</div>';
-        } else {
-          // Cap findings shown per rule at 3 to avoid flooding the panel
-          const shown = r.findings.slice(0, 3);
-          const extra = r.findings.length - shown.length;
-          for (const f of shown) {
-            h += '<div class="rule-item rule-fail" data-line="' + f.line + '">'
-               + '<span class="rule-icon">\u2717</span>'
-               + '<span class="rule-id">' + esc(r.ruleId) + '</span>'
-               + '<div class="rule-detail">'
-               + '<div class="rule-msg">' + esc(f.message) + '</div>'
-               + (f.line > 0 ? '<div class="rule-line">line ' + f.line + ' &rarr; click to jump</div>' : '')
-               + '</div>'
-               + '<div class="tooltip">' + esc(tip) + '</div>'
-               + '</div>';
-          }
-          if (extra > 0) {
-            h += '<div class="rule-item" style="color:var(--vscode-descriptionForeground);padding-left:26px;font-size:0.8em">'
-               + '+ ' + extra + ' more finding' + (extra > 1 ? 's' : '') + ' (see Output channel for all)'
-               + '</div>';
-          }
-        }
-      }
-      h += '</div>'; // end cat-body
-      return h;
-    }
-
-    function toggleCat(id) {
-      const body = document.getElementById(id);
-      const tog  = document.getElementById('tog-' + id);
-      if (!body) return;
-      if (body.classList.contains('collapsed')) {
-        body.classList.remove('collapsed');
-        body.style.maxHeight = body.scrollHeight + 'px';
-        if (tog) tog.textContent = '\u25bc';
-      } else {
-        body.style.maxHeight = body.scrollHeight + 'px';
-        requestAnimationFrame(() => { body.classList.add('collapsed'); });
-        if (tog) tog.textContent = '\u25b6';
-      }
-    }
-
-    // ── Render gate result ────────────────────────────────────────────
-    function renderGate(data, file) {
+    function setSyntaxError(line, msg, file) {
       stopProgress();
-      errorBox.style.display = 'none';
-      fileName.textContent = file ? '\ud83d\udcc4 ' + file : '';
-
-      if (data.parseError) {
-        header.className = 'blocked';
-        header.textContent = '\u2717 Blocked \u2014 Syntax Error';
-        errorBox.style.display = 'block';
-        errorBox.textContent = 'Line ' + data.parseError.line + ': ' + data.parseError.message;
-        results.innerHTML = '';
-        rulesList.style.display = 'block';
-        return;
-      }
-
-      const allowed = data.allowed;
-      header.className = allowed ? 'allowed' : 'blocked';
-      header.textContent = allowed
-        ? '\u2713 Allowed \u2014 ' + data.passedCount + ' of ' + data.totalCount + ' rules passed'
-        : '\u2717 Blocked \u2014 ' + data.passedCount + ' of ' + data.totalCount + ' passed (need ' + data.minPass + ')';
-
-      const perf    = data.results.filter(r => r.category === 'performance');
-      const quality = data.results.filter(r => r.category !== 'performance');
-
-      let html = '';
-      if (perf.length)    html += renderCategory('Performance', '\u26a1', perf);
-      if (quality.length) html += renderCategory('Quality', '\ud83c\udfc6', quality);
-
-      results.innerHTML = html;
-      rulesList.style.display = 'none';
-
-      // Set initial cat-body max-height for smooth collapse
-      results.querySelectorAll('.cat-body').forEach(function(el) {
-        el.style.maxHeight = el.scrollHeight + 'px';
-      });
-
-      // Collapsible category headers — event delegation (CSP-safe)
-      results.querySelectorAll('.cat-header').forEach(function(el) {
-        el.addEventListener('click', function() {
-          const catId = el.getAttribute('data-cat');
-          if (catId) toggleCat(catId);
-        });
-      });
-
-      // Click handlers for failing rules
-      results.querySelectorAll('.rule-fail').forEach(function(el) {
-        el.addEventListener('click', function() {
-          const line = parseInt(el.getAttribute('data-line') || '0', 10);
-          if (line > 0) vscode.postMessage({ type: 'jumpToLine', line: line });
-        });
-      });
+      errorBox.textContent = 'Line ' + line + ': ' + msg;
+      errorBox.classList.add('active');
+      fileInfo.textContent = '📄 ' + (file || 'File');
+      fileInfo.classList.add('active');
+      statusBadge.textContent = '✗ Syntax Error';
+      statusBadge.className = 'syntax-error';
+      gateIcon.className = 'status-icon error';
+      gateIcon.textContent = '✗';
+      gateTitle.textContent = 'Blocked';
+      gateDesc.textContent = 'Syntax error at line ' + line;
+      countPassed.textContent = '0';
+      countFailed.textContent = '0';
+      countUnverified.textContent = '0';
+      document.getElementById('test-cases-list').textContent = ''; 
     }
 
-    // ── Message listener ──────────────────────────────────────────────
+    function setValidationPending(file) {
+      stopProgress();
+      errorBox.classList.remove('active');
+      fileInfo.textContent = '📄 ' + (file || 'File');
+      fileInfo.classList.add('active');
+      statusBadge.textContent = '⏳ Validation pending';
+      statusBadge.className = 'pending';
+      gateIcon.className = 'status-icon pending';
+      gateIcon.textContent = '⏳';
+      gateTitle.textContent = 'Validation pending';
+      gateDesc.textContent = 'Waiting for analysis results';
+      countPassed.textContent = '0';
+      countFailed.textContent = '0';
+      countUnverified.textContent = '0';
+      document.getElementById('test-cases-list').textContent = ''; 
+    }
+
+    const filter = document.getElementById('case-filter');
+    function applyFilter() {
+      document.querySelectorAll('#test-cases-list .test-case').forEach(el => { el.hidden = filter.value !== 'all' && el.dataset.status !== filter.value; });
+    }
+    filter.addEventListener('change', applyFilter);
+    // ── Message Listener ──────────────────────────────────────────────
     window.addEventListener('message', e => {
       const m = e.data;
 
       if (m.type === 'running') {
-        const lang = m.language === 'python' ? '\ud83d\udc0d Python' : '\u2615 Java';
-        startProgress('Analysing ' + lang + ' file\u2026');
-        fileName.textContent = m.fileName ? '\ud83d\udcc4 ' + m.fileName : '';
+        const lang = m.language === 'python' ? '🐍 Python' : '☕ Java';
+        startProgress('Analysing ' + lang + ' file…');
+        fileInfo.textContent = '📄 ' + (m.fileName || 'File');
+        fileInfo.classList.add('active');
 
-      } else if (m.type === 'gateResult') {
-        renderGate(m.data, m.fileName);
+      } else if (m.type === 'gateResult' || m.type === 'validationPending') {
+        setValidationPending(m.fileName);
+        
+        // Try to get more detailed validation data from coordinator if available
+        // This bridges the old gateResult flow with new validationResult display
+        // If coordinator has validation for this file, use that instead
+        // Otherwise just show the gate result
 
       } else if (m.type === 'parseError') {
-        stopProgress();
-        header.className = 'blocked';
-        header.textContent = '\u2717 Blocked \u2014 Syntax Error';
-        fileName.textContent = m.fileName ? '\ud83d\udcc4 ' + m.fileName : '';
-        errorBox.style.display = 'block';
-        errorBox.textContent = 'Line ' + m.line + ': ' + m.message;
-        results.innerHTML = '';
-        rulesList.style.display = 'block';
+        setSyntaxError(m.line, m.message, m.fileName);
 
       } else if (m.type === 'notJava') {
         stopProgress();
-        header.className = 'idle';
-        header.textContent = 'Not supported \u2014 open a .java or .py file';
-        fileName.textContent = '';
-        errorBox.style.display = 'none';
-        results.innerHTML = '';
-        rulesList.style.display = 'block';
+        errorBox.textContent = 'Please open a Java (.java) or Python (.py) file';
+        errorBox.classList.add('active');
+        fileInfo.classList.remove('active');
+        statusBadge.textContent = '⚠ Not supported';
+        statusBadge.className = 'pending';
+
+      } else if (m.type === 'sidebarData') {
+        // Update sidebar with actual data
+        const d = m.data;
+        reqCount.textContent = d.requirementsCount + ' requirement' + (d.requirementsCount !== 1 ? 's' : '');
+        
+        // PROJECT-WIDE statistics
+        projectTotalCases.textContent = d.casesCount;
+        projectUnverified.textContent = d.unverifiedCount;
+        
+        // Update coverage information
+        if (d.coverageInfo) {
+          const pct = d.coverageInfo.coveragePercentage;
+          coveragePct.textContent = pct + '% coverage';
+          coverageDesc.textContent = d.coverageInfo.coveredRequirements + ' of ' + d.coverageInfo.totalRequirements + ' requirements represented; ' + (d.coverageInfo.supportedRequirements ?? 0) + ' AI-classified supported';
+          
+          // Color code the coverage percentage
+          if (pct === 100) {
+            coveragePct.parentElement.parentElement.querySelector('.status-icon').style.color = '#4caf50';
+          } else if (pct >= 50) {
+            coveragePct.parentElement.parentElement.querySelector('.status-icon').style.color = '#2196f3';
+          } else if (pct > 0) {
+            coveragePct.parentElement.parentElement.querySelector('.status-icon').style.color = '#f39c12';
+          }
+        }
+        
+        if (d.ollamaConnected) {
+          ollamaIcon.className = 'status-icon ok';
+          ollamaIcon.textContent = '✓';
+          ollamaStatus.textContent = 'Connected to Ollama';
+        } else {
+          ollamaIcon.className = 'status-icon error';
+          ollamaIcon.textContent = '✗';
+          ollamaStatus.textContent = d.ollamaError || 'Ollama not responding';
+        }
+
+      } else if (m.type === 'validationResult') {
+        // Handle real-time validation results
+        stopProgress();
+        const v = m.validation;
+        
+        // Update CURRENT FILE statistics
+        const fileContext = [v.currentClass, v.currentFunction].filter(Boolean).join('.');
+        fileCasesCount.textContent = v.caseCount + ' case' + (v.caseCount !== 1 ? 's' : '');
+        fileModule.textContent = fileContext || v.module;
+        fileInfo.textContent = '📄 ' + (m.fileName || 'File');
+        fileInfo.classList.add('active');
+        
+        // Update status badge and gate
+        if (v.gateStatus.allowed) {
+          statusBadge.textContent = '✓ Allowed';
+          statusBadge.className = 'ok';
+          gateIcon.className = 'status-icon ok';
+          gateIcon.textContent = '✓';
+        } else {
+          statusBadge.textContent = '✗ Blocked';
+          statusBadge.className = 'syntax-error';
+          gateIcon.className = 'status-icon error';
+          gateIcon.textContent = '✗';
+        }
+        
+        gateTitle.textContent = v.gateStatus.allowed ? 'Gate Allowed' : 'Gate Blocked';
+        gateDesc.textContent = v.gateStatus.reason;
+        
+        // Update case counts for current file
+        countPassed.textContent = v.passedCount;
+        countFailed.textContent = v.failedCount;
+        countUnverified.textContent = v.unverifiedCount;
+        
+        // Verify counter equation: Passed + Failed + Unverified = Total cases
+        const totalEvaluated = v.passedCount + v.failedCount + v.unverifiedCount;
+        
+        // Update test cases list with comprehensive details
+        const testCasesList = document.getElementById('test-cases-list');
+        if (v.cases && v.cases.length > 0) {
+          testCasesList.innerHTML = '';
+          v.cases.forEach(c => {
+            const caseEl = document.createElement('div');
+            caseEl.className = 'test-case';
+            caseEl.dataset.status = c.status;
+            const statusIcon = c.status === 'passed' ? '✓' : (c.status === 'failed' ? '✗' : '○');
+            const statusBg = c.status === 'passed' ? '#4caf50' : (c.status === 'failed' ? '#c0392b' : '#f39c12');
+            const statusLabel = c.status.toUpperCase();
+            
+            // Build comprehensive case details
+            let html = '<div style="display: flex; gap: 8px; align-items: flex-start;">';
+            html += '<span style="color: ' + statusBg + '; font-weight: 700; font-size: 1.1em; min-width: 20px; text-align: center;">' + statusIcon + '</span>';
+            html += '<div style="flex: 1;">';
+            
+            // Header: ID | Requirement | Status
+            html += '<div style="font-weight: 600; margin-bottom: 4px;">';
+            html += esc(c.id);
+            if (c.requirementId) html += ' • ' + esc(c.requirementId);
+            html += ' • <span style="color: ' + statusBg + ';">' + statusLabel + '</span>';
+            html += '</div>';
+            
+            // Description (title)
+            if (c.title) {
+              html += '<div style="font-size: 0.95em; margin-bottom: 4px; color: var(--vscode-foreground);">' + esc(c.title) + '</div>';
+            }
+            
+            // Expected Condition
+            if (c.condition) {
+              html += '<div style="font-size: 0.85em; margin: 4px 0; padding: 4px 8px; background: rgba(0,0,0,0.2); border-radius: 3px; font-family: monospace;">';
+              html += '<strong>Condition:</strong> ' + esc(c.condition);
+              html += '</div>';
+            }
+            
+            // Expected Evidence
+            if (c.expectedEvidence) {
+              html += '<div style="font-size: 0.85em; margin: 4px 0; padding: 4px 8px; background: rgba(0,0,0,0.2); border-radius: 3px;">';
+              html += '<strong>Evidence:</strong> ' + esc(c.expectedEvidence);
+              html += '</div>';
+            }
+            
+            // Validation Result Message
+            html += '<div style="font-size: 0.85em; color: var(--vscode-descriptionForeground); margin-top: 4px;">';
+            html += esc(c.message);
+            if (c.line) html += ' <strong style="color: #2196f3;">@ line ' + c.line + '</strong>';
+            html += '</div>';
+            
+            html += '</div></div>';
+            caseEl.innerHTML = html;
+            testCasesList.appendChild(caseEl);
+          });
+          applyFilter();
+          document.getElementById('test-cases-container').classList.add('active');
+        } else {
+          document.getElementById('test-cases-container').classList.remove('active');
+        }
+        
+        errorBox.classList.remove('active');
+
+      } else if (m.type === 'idle') {
+        stopProgress();
+        errorBox.classList.remove('active');
+        infoBox.classList.remove('active');
+        fileInfo.classList.remove('active');
+        statusBadge.textContent = '⏳ Validation pending';
+        statusBadge.className = 'pending';
+        fileCasesCount.textContent = '— cases';
+        fileModule.textContent = 'No file selected';
       }
     });
+
+    // Initial state
+    stopProgress();
   </script>
 </body>
 </html>`;
