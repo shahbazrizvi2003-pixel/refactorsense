@@ -1,0 +1,9 @@
+import * as vscode from 'vscode';
+import { readRequirements, saveRequirements, loadRequirements } from './index';
+export function registerRequirementsCommands(context:vscode.ExtensionContext){
+ async function root(){const folders=vscode.workspace.workspaceFolders;if(!folders?.length) throw new Error('Open a workspace folder first');const folder=folders.length===1?folders[0]:await vscode.window.showWorkspaceFolderPick();if(!folder) throw new Error('No workspace selected');return folder.uri.fsPath;}
+ const register=(id:string,fn:()=>Promise<void>)=>context.subscriptions.push(vscode.commands.registerCommand(id,async()=>{try{await fn();}catch(e){void vscode.window.showErrorMessage('RefactorSense: '+(e instanceof Error?e.message:String(e)));}}));
+ register('refactorsense.importRequirements',async()=>{const r=await root();const files=await vscode.window.showOpenDialog({canSelectMany:false,defaultUri:vscode.Uri.file(r),filters:{Requirements:['json','md']}});if(!files?.length)return;const p=await readRequirements(files[0].fsPath);await saveRequirements(r,p);await context.workspaceState.update('refactorsense.requirementsSource:'+r,files[0].fsPath);void vscode.window.showInformationMessage(`Imported ${p.requirements.length} requirements`);});
+ register('refactorsense.viewRequirements',async()=>{const p=await loadRequirements(await root());const doc=await vscode.workspace.openTextDocument({language:'json',content:JSON.stringify(p,null,2)});await vscode.window.showTextDocument(doc);});
+ register('refactorsense.reloadRequirements',async()=>{const r=await root();const file=context.workspaceState.get<string>('refactorsense.requirementsSource:'+r);if(!file)throw new Error('Import requirements first');await saveRequirements(r,await readRequirements(file));void vscode.window.showInformationMessage('Requirements reloaded');});
+}
