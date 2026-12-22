@@ -1,0 +1,161 @@
+{
+  "name": "E-commerce Platform",
+  "description": "Complete e-commerce system with product catalog, shopping cart, order processing, and payment gateway",
+  "problemStatement": "Prevent invalid product entries, cart operations, order submissions, and payment transactions.",
+  "actors": [
+    {
+      "id": "ACT-01",
+      "name": "Customer",
+      "description": "Browses products, manages shopping cart, places orders, and makes payments"
+    },
+    {
+      "id": "ACT-02",
+      "name": "Store Administrator",
+      "description": "Manages product catalog entries, pricing, and stock quantities"
+    }
+  ],
+  "modules": [
+    {
+      "id": "ProductCatalog",
+      "name": "Product Catalog Management",
+      "description": "Manages product data, inventory levels, and pricing"
+    },
+    {
+      "id": "ShoppingCart",
+      "name": "Shopping Cart Operations",
+      "description": "Manages cart items, quantities, and pricing calculations"
+    },
+    {
+      "id": "OrderProcessor",
+      "name": "Order Processing & Fulfillment",
+      "description": "Processes orders, validates inventory, and coordinates fulfillment"
+    },
+    {
+      "id": "PaymentGateway",
+      "name": "Payment Processing & Authorization",
+      "description": "Handles payment processing, card validation, and authorization"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "ECOM-PC-001",
+      "moduleId": "ProductCatalog",
+      "kind": "precondition",
+      "text": "Product ID must not be null or empty"
+    },
+    {
+      "id": "ECOM-PC-002",
+      "moduleId": "ProductCatalog",
+      "kind": "precondition",
+      "text": "Product name must not be blank"
+    },
+    {
+      "id": "ECOM-PC-003",
+      "moduleId": "ProductCatalog",
+      "kind": "precondition",
+      "text": "Price must be non-negative"
+    },
+    {
+      "id": "ECOM-PC-004",
+      "moduleId": "ProductCatalog",
+      "kind": "precondition",
+      "text": "Stock quantity must be non-negative"
+    },
+    {
+      "id": "ECOM-PC-005",
+      "moduleId": "ProductCatalog",
+      "kind": "precondition",
+      "text": "Category must be a valid predefined value"
+    },
+    {
+      "id": "ECOM-SC-001",
+      "moduleId": "ShoppingCart",
+      "kind": "precondition",
+      "text": "Item ID must exist in product catalog"
+    },
+    {
+      "id": "ECOM-SC-002",
+      "moduleId": "ShoppingCart",
+      "kind": "precondition",
+      "text": "Item quantity must be greater than zero"
+    },
+    {
+      "id": "ECOM-SC-003",
+      "moduleId": "ShoppingCart",
+      "kind": "precondition",
+      "text": "Item quantity must not exceed available stock"
+    },
+    {
+      "id": "ECOM-SC-004",
+      "moduleId": "ShoppingCart",
+      "kind": "precondition",
+      "text": "Cart ID must be unique per user session"
+    },
+    {
+      "id": "ECOM-SC-005",
+      "moduleId": "ShoppingCart",
+      "kind": "precondition",
+      "text": "Cart must contain at least one item before checkout"
+    },
+    {
+      "id": "ECOM-OP-001",
+      "moduleId": "OrderProcessor",
+      "kind": "precondition",
+      "text": "Order must contain at least one item"
+    },
+    {
+      "id": "ECOM-OP-002",
+      "moduleId": "OrderProcessor",
+      "kind": "precondition",
+      "text": "Order total must be positive"
+    },
+    {
+      "id": "ECOM-OP-003",
+      "moduleId": "OrderProcessor",
+      "kind": "precondition",
+      "text": "Customer email must be valid format"
+    },
+    {
+      "id": "ECOM-OP-004",
+      "moduleId": "OrderProcessor",
+      "kind": "precondition",
+      "text": "Shipping address must be provided"
+    },
+    {
+      "id": "ECOM-OP-005",
+      "moduleId": "OrderProcessor",
+      "kind": "precondition",
+      "text": "All items must be in stock at time of order"
+    },
+    {
+      "id": "ECOM-PG-001",
+      "moduleId": "PaymentGateway",
+      "kind": "precondition",
+      "text": "Payment method must be provided"
+    },
+    {
+      "id": "ECOM-PG-002",
+      "moduleId": "PaymentGateway",
+      "kind": "precondition",
+      "text": "Payment amount must be positive"
+    },
+    {
+      "id": "ECOM-PG-003",
+      "moduleId": "PaymentGateway",
+      "kind": "precondition",
+      "text": "Card number must be valid format"
+    },
+    {
+      "id": "ECOM-PG-004",
+      "moduleId": "PaymentGateway",
+      "kind": "precondition",
+      "text": "Card must not be expired"
+    },
+    {
+      "id": "ECOM-PG-005",
+      "moduleId": "PaymentGateway",
+      "kind": "precondition",
+      "text": "Payment authorization must be obtained"
+    }
+  ]
+}
