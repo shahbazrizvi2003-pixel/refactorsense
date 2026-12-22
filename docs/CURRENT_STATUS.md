@@ -1,24 +1,40 @@
-# Current Status: RefactorSense v2.1.7
+# Current Status: RefactorSense v2.1.7 (Phase 06.4 Stabilized)
 
-**Commit**: 33c25c1  
+**Commit**: 1601aae (working tree modified; not committed per Phase 06.4 instruction)  
 **Version**: 2.1.7  
-**Build Status**: ✅ PASSING  
-**Test Status**: ✅ 358 passed | 1 skipped | 0 failed  
+**Build Status**: ✅ PASSING (`npm run build`)  
+**Test Status**: ✅ 415 passed | 1 skipped | 0 failed (48 passed | 1 skipped test files)  
 **Typecheck**: ✅ 0 errors  
+**CLI Smoke Test**: ✅ 4 parse checks, 6 gate checks, 19 cross-domain scenarios passed  
 
 ---
 
-## Verification Results (Latest Baseline)
+## Verification Results (Latest Phase 06.4 Stabilization)
 
 ### Test Suite
 ```
-Test Files:  41 passed | 1 skipped (42)
-Tests:       358 passed | 1 skipped (359)
-Duration:    ~4.8 seconds
-Suites:      42 (ai, cases, diagnostics, monitoring, requirements, validation, integration, ui, gate, extension-save, analyze)
+Test Files:  48 passed | 1 skipped (49)
+Tests:       415 passed | 1 skipped (416)
+Suites:      49 (including test/validation/phase064-stabilization.test.ts)
 ```
 
-**All suites green.** No failing tests in this release.
+### Phase 06.4 Stabilization Summary
+- **Semantic Validation (`src/ai/generator.ts`)**:
+  - Fixed identifier-on-left numeric boundary checks (`x >= 0`, `x > 5`, `x < 5`), postcondition vs. precondition limit distinction, requirement-identity cross-matching, `useCase`/`nonFunctional` invented-constraint detection, and false-positive polarity warnings on unsupported cases.
+  - `generateCases` retries requirements with `severity === 'error'` semantic issues (up to `maxRetries`) and conservatively marks remaining unreliable cases `supportedValidation: false` (`UNVERIFIED`).
+  - Regenerated `test-workspaces/library-management/.refactorsense/cases.json` from `requirements.json` alone using local Ollama `qwen2.5-coder:7b`: 20/20 requirements covered (100%), 8 statically supported preconditions/business rules, 12 conservatively marked unsupported (`supported: false`), 0 semantic warnings.
+- **Gate Threshold Consistency (`src/monitoring/service.ts`, `src/ui/sidebar-data.ts`, `src/monitoring/coordinator.ts`, `src/extension.ts`)**:
+  - All gate decision and display paths now honor `refactorsense.minPassCount` while enforcing the minimum floor of 2 distinct passed cases (`Math.max(2, minPass)`).
+- **Java Guard Sequencing (`src/validation/evidence.ts`, `src/validation/patterns.ts`)**:
+  - Sequential entry rejection guards in Java now skip unrelated compound guards (such as `if (isbn == null || isbn.isEmpty()) throw ...`) when evaluating subsequent parameter guards (such as `if (copyCount <= 0) throw ...`), and `evaluateNullCheck` supports `x != null && !x.isEmpty()` / `!x.trim().isEmpty()`.
+- **Workspace Isolation (`src/monitoring/coordinator.ts`)**:
+  - `analysisState` is scoped per coordinator instance (no cross-workspace leaks), Windows drive-letter casing is normalized in `isInsideWorkspace()`, and `watcher-refresh` clears cached `lastResult` before re-validating.
+- **Packaging Verification (`scripts/verify-package.js`, `verify-package.js`, `.vscodeignore`)**:
+  - Fixed mismatched paths (`extension/wasm/web-tree-sitter.wasm`, `extension/dist/extension.js`, removed nonexistent `package.nls.json`), removed `adm-zip` dependency via pure Node ZIP parsing, and excluded `temp.patch` and `test-workspaces/**` from `.vscodeignore`.
+- **Remaining Limitations**:
+  - Multi-class Java files with colliding parameter names (e.g., `ProductCatalog-good.java`) remain `UNVERIFIED` (by conservative design).
+  - Java compound numeric range expressions (`x > 0 && x <= 30`), category enum/list membership (`category == 'fiction' || ...`), and `this.field` vs. parameter parity in all evaluators remain narrower than Python.
+  - Existing `refactorsense-2.1.7.vsix` on disk predates these fixes (`npm run package` intentionally deferred until live IDE verification is approved).
 
 ### Build
 ```

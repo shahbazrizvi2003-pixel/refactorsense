@@ -85,9 +85,15 @@ RefactorSense/
 │   ├── validation/
 │   │   ├── evidence.ts          # Core evidence classifier
 │   │   │                         # PASSED/FAILED/UNVERIFIED logic
+│   │   │                         # Phase 06: Uses PatternRegistry
+│   │   ├── patterns.ts          # Pattern Registry (5 evaluators)
+│   │   │                         # null_check, numeric_boundary, field_identifier_comparison,
+│   │   │                         # membership_check, field_guard
 │   │   ├── python-contracts.ts  # Python-specific patterns
 │   │   ├── context.ts           # Extract code context from AST
 │   │   ├── workspace.ts         # Orchestrate validation per file
+│   │   ├── cli/
+│   │   │   └── smoke-test.ts    # CLI end-to-end validation (Phase 06)
 │   │   └── (no index.ts here)
 │   ├── ui/
 │   │   ├── panel.ts             # Sidebar webview & results panel
@@ -292,11 +298,52 @@ RefactorSense/
 3. Run **RefactorSense: Import Requirements**, then **Generate Test Cases**
 4. Test cases are generated and stored in .refactorsense/
 
+### PatternRegistry (Phase 06 — Partial / Bounded)
+
+The validation engine includes a **PatternRegistry** for reusable entry-guard pattern matching (invoked after explicit precondition, rejection-boundary, and Python bounded-guard checks; Python-only ASTs use the Python-specific evaluators directly):
+
+**Location**: `src/validation/patterns.ts`
+
+**Registered Patterns**:
+1. **null_check**: Validates `identifier == null` or `identifier != null`
+2. **numeric_boundary**: Validates `identifier >= threshold` or similar comparisons
+3. **field_identifier_comparison**: Validates `field >= parameter` patterns
+4. **membership_check**: Validates `collection.contains(item)` or `item in collection`
+5. **field_guard**: Validates `this.field >= threshold` instance field patterns
+
+**Integration**: Each pattern has:
+- `predicate(candidate: string)`: Checks if candidate matches pattern
+- `evaluator(...)`: Evaluates the pattern against code AST
+- `languages`: Array of supported languages (java, python, csharp)
+
+**Usage in evidence.ts**:
+```typescript
+// 1. Evaluate Python contracts, unsupported markers, explicit preconditions,
+//    positiveRejectionCondition, and expandedPythonGuard first.
+// 2. For non-Python ASTs, try PatternRegistry patterns:
+if (!isPythonOnly) {
+  for (const pattern of Object.values(patternRegistry)) {
+    if (pattern.predicate(finalCandidate)) {
+      const result = pattern.evaluator(finalCandidate, fns, base, req);
+      if (result !== undefined) return result;
+    }
+  }
+}
+// 3. Fallback to remaining bounded evidence evaluators in evidence.ts
+```
+
+**Scope & Limitations**:
+- Tested on bounded fixtures for Hospital, Inventory, and E-commerce (Java and Python). Full domain independence and Java/Python validation parity are **not** yet achieved.
+- Python retains broader contract support (`expandedPythonGuard`, `python-contracts.ts`) than Java.
+- Multi-class/nested-class Java files with colliding parameter names (e.g., `ProductCatalog-good.java`) conservatively remain `UNVERIFIED`.
+- Maintainable: single registry for shared Java entry-guard patterns.
+
 ### Extending Patterns
-- Add bounded pattern detection to **python-contracts.ts** (Python)
-- Add simple checks to **evidence.ts** (Java or generic)
-- Add test cases to **test/validation/**.test.ts
-- Run full suite to verify no regressions
+- Add new pattern evaluator to **patterns.ts** with `evaluator()` function
+- Register pattern in **patternRegistry**
+- Add pattern tests to **test/validation/patterns.test.ts**
+- Verify integration: Run full suite with `npm test`
+- See **EXTENDING.md** for detailed instructions
 
 ## Current Defects & Outstanding
 

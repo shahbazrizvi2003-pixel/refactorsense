@@ -34,3 +34,5 @@ repackage.bat
 vitest.config.ts
 generate-hospital-cases.ts
 phase-reports/**
+temp.patch
+test-workspaces/**
