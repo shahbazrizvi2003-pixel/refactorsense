@@ -1,0 +1,176 @@
+{
+  "name": "Library Management System",
+  "description": "University and public library operations system covering cataloging, member registration, loan circulation, reservation holds, and overdue fine assessment. Prepared strictly for requirement-driven static validation with no implementation code or predefined test cases.",
+  "problemStatement": "Libraries frequently experience inconsistent catalog entries, duplicate member registrations, over-limit book checkouts, duplicate or unbounded reservation holds, and invalid overdue fine assessments. Preventing these rule violations statically before code executes reduces operational errors, billing disputes, and lost collection inventory.",
+  "actors": [
+    {
+      "id": "ACT-01",
+      "name": "Librarian",
+      "description": "Manages book checkouts, returns, renewals, and member loan eligibility"
+    },
+    {
+      "id": "ACT-02",
+      "name": "Library Member",
+      "description": "Borrows, returns, and reserves books and pays overdue fines"
+    },
+    {
+      "id": "ACT-03",
+      "name": "Catalog Specialist",
+      "description": "Registers, updates, and retires bibliographic records and physical copies"
+    },
+    {
+      "id": "ACT-04",
+      "name": "Finance Clerk",
+      "description": "Assesses overdue fines, processes waivers, and reconciles fine payments"
+    }
+  ],
+  "modules": [
+    {
+      "id": "MOD-01",
+      "name": "Book Cataloging",
+      "description": "Manages bibliographic entries, ISBNs, copy counts, and shelf categories"
+    },
+    {
+      "id": "MOD-02",
+      "name": "Member Registration",
+      "description": "Manages patron accounts, borrowing limits, and membership status"
+    },
+    {
+      "id": "MOD-03",
+      "name": "Loan Circulation",
+      "description": "Handles book checkouts, returns, renewals, and active loan tracking"
+    },
+    {
+      "id": "MOD-04",
+      "name": "Reservation Queue",
+      "description": "Manages hold requests, waitlist ordering, and pickup notifications"
+    },
+    {
+      "id": "MOD-05",
+      "name": "Fine Assessment",
+      "description": "Calculates overdue fines, records payments, and enforces balance limits"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "LIB-01",
+      "moduleId": "MOD-01",
+      "kind": "useCase",
+      "text": "Register a new book title and its available copies in the library catalog"
+    },
+    {
+      "id": "LIB-02",
+      "moduleId": "MOD-01",
+      "kind": "precondition",
+      "text": "Book ISBN must not be null or empty when registering a catalog entry"
+    },
+    {
+      "id": "LIB-03",
+      "moduleId": "MOD-01",
+      "kind": "businessRule",
+      "text": "Total copy count must be greater than zero when adding a new title"
+    },
+    {
+      "id": "LIB-04",
+      "moduleId": "MOD-01",
+      "kind": "acceptanceCriterion",
+      "text": "Reject catalog entries whose shelf category is not one of: fiction, nonfiction, reference, periodical, children"
+    },
+    {
+      "id": "LIB-05",
+      "moduleId": "MOD-02",
+      "kind": "useCase",
+      "text": "Register a new library member account and assign a borrowing tier"
+    },
+    {
+      "id": "LIB-06",
+      "moduleId": "MOD-02",
+      "kind": "precondition",
+      "text": "Member identifier must be present before activating a membership account"
+    },
+    {
+      "id": "LIB-07",
+      "moduleId": "MOD-02",
+      "kind": "businessRule",
+      "text": "Member age must be at least 5 years to open an independent borrowing card"
+    },
+    {
+      "id": "LIB-08",
+      "moduleId": "MOD-02",
+      "kind": "acceptanceCriterion",
+      "text": "Reject duplicate active member registrations with the same email address"
+    },
+    {
+      "id": "LIB-09",
+      "moduleId": "MOD-03",
+      "kind": "useCase",
+      "text": "Issue an available book copy to an eligible library member"
+    },
+    {
+      "id": "LIB-10",
+      "moduleId": "MOD-03",
+      "kind": "businessRule",
+      "text": "Active loan count must not exceed the member borrowing limit of 5 books"
+    },
+    {
+      "id": "LIB-11",
+      "moduleId": "MOD-03",
+      "kind": "precondition",
+      "text": "Loan duration days must be greater than zero and at most 30 days"
+    },
+    {
+      "id": "LIB-12",
+      "moduleId": "MOD-03",
+      "kind": "postcondition",
+      "text": "Successful checkout decreases available copies by 1 and creates one active loan record"
+    },
+    {
+      "id": "LIB-13",
+      "moduleId": "MOD-04",
+      "kind": "useCase",
+      "text": "Place a reservation hold on a book title that currently has no available copies"
+    },
+    {
+      "id": "LIB-14",
+      "moduleId": "MOD-04",
+      "kind": "alternativeFlow",
+      "text": "Reject reservation requests if the requested title is already reserved by the same member"
+    },
+    {
+      "id": "LIB-15",
+      "moduleId": "MOD-04",
+      "kind": "businessRule",
+      "text": "Queue capacity must not exceed 10 pending reservations per book title"
+    },
+    {
+      "id": "LIB-16",
+      "moduleId": "MOD-04",
+      "kind": "acceptanceCriterion",
+      "text": "Reject hold cancellation when the reservation identifier is missing or blank"
+    },
+    {
+      "id": "LIB-17",
+      "moduleId": "MOD-05",
+      "kind": "useCase",
+      "text": "Assess overdue fines when a borrowed book is returned past its due date"
+    },
+    {
+      "id": "LIB-18",
+      "moduleId": "MOD-05",
+      "kind": "businessRule",
+      "text": "Overdue fine amount must not be negative"
+    },
+    {
+      "id": "LIB-19",
+      "moduleId": "MOD-05",
+      "kind": "acceptanceCriterion",
+      "text": "Reject fine payment if the payment amount is greater than the outstanding balance"
+    },
+    {
+      "id": "LIB-20",
+      "moduleId": "MOD-05",
+      "kind": "nonFunctional",
+      "text": "Fine calculation errors must be reported clearly without exposing internal database details"
+    }
+  ]
+}
