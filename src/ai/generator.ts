@@ -163,12 +163,51 @@ export function validateCasesWithCoverage(
  * Detects contradictions, polarity errors, unsupported types, and language incompatibilities.
  */
 export interface SemanticIssue {
-  type: 'contradictory_constraint' | 'incorrect_boundary' | 'incorrect_polarity' | 'unsupported_type' | 'language_incompatible' | 'misleading_evidence' | 'invalid_reference';
+  type:
+    | 'contradictory_constraint'
+    | 'incorrect_boundary'
+    | 'incorrect_polarity'
+    | 'unsupported_type'
+    | 'language_incompatible'
+    | 'misleading_evidence'
+    | 'invalid_reference'
+    | 'requirement_identity'
+    | 'invented_constraint';
   caseId?: string;
   requirementId: string;
   message: string;
   severity: 'error' | 'warning';
   correction?: string;
+}
+
+const STOPWORDS = new Set([
+  'must', 'when', 'with', 'that', 'this', 'from', 'into', 'only', 'have', 'been',
+  'before', 'after', 'more', 'less', 'than', 'equal', 'zero', 'valid', 'invalid',
+  'reject', 'ensure', 'system', 'user', 'should', 'cannot', 'exceed', 'least',
+  'most', 'greater', 'negative', 'positive', 'present', 'null', 'empty', 'blank',
+]);
+
+function stemToken(t: string): string {
+  return t.replace(/(?:ings?|tions?|ssions?|ments?|es|ed|s)$/, '');
+}
+
+function contentTokens(text: string): Set<string> {
+  const tokens = text.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  return new Set(tokens.filter(t => !STOPWORDS.has(t)).map(stemToken).filter(t => t.length >= 4));
+}
+
+function extractNumericComparisons(condition: string): Array<{ varName: string; op: string; num: number }> {
+  const results: Array<{ varName: string; op: string; num: number }> = [];
+  const flip: Record<string, string> = { '>=': '<=', '<=': '>=', '>': '<', '<': '>', '==': '==', '===': '===', '!=': '!=' };
+  const lhsVar = /\b([A-Za-z_]\w*)\s*(>=|<=|===?|!=|>|<)\s*(-?\d+)\b/g;
+  for (const m of condition.matchAll(lhsVar)) {
+    results.push({ varName: m[1], op: m[2], num: Number(m[3]) });
+  }
+  const lhsNum = /\b(-?\d+)\s*(>=|<=|===?|!=|>|<)\s*([A-Za-z_]\w*)\b/g;
+  for (const m of condition.matchAll(lhsNum)) {
+    results.push({ varName: m[3], op: flip[m[2]] ?? m[2], num: Number(m[1]) });
+  }
+  return results;
 }
 
 /**
@@ -178,7 +217,7 @@ export interface SemanticIssue {
 export function validateSemantics(
   candidate: StaticCase,
   requirement: { id: string; text: string; kind: string },
-  allRequirements: Array<{ id: string }>
+  allRequirements: Array<{ id: string; text?: string }>
 ): SemanticIssue[] {
   const issues: SemanticIssue[] = [];
 
@@ -193,51 +232,105 @@ export function validateSemantics(
     return issues;
   }
 
-  // 2. Check for numeric boundary accuracy
-  const boundaryMatches = /(\d+)\s*(<=?|>=?|===?)\s*(\w+)/.exec(candidate.condition);
-  if (boundaryMatches) {
-    const reqText = requirement.text.toLowerCase();
-    const operator = boundaryMatches[2];
-    const varName = boundaryMatches[3];
+  const reqText = requirement.text.toLowerCase();
+  const isPostcondition = requirement.kind === 'postcondition';
+  const isExplicitlyUnsupported =
+    candidate.supportedValidation === false ||
+    candidate.validationType === 'unsupported' ||
+    candidate.validationType === 'state_update' ||
+    /cannot verify/i.test(candidate.condition) ||
+    /cannot verify/i.test(candidate.expectedEvidence);
 
-    // Detect off-by-one errors (if requirement says "> 0" but condition is ">= 0")
-    if (reqText.includes('greater than zero') || reqText.includes('> 0')) {
-      if (operator === '>=' || operator === '==') {
-        issues.push({
-          type: 'incorrect_boundary',
-          requirementId: candidate.requirementId,
-          message: `Requirement: "greater than zero" but condition uses "${operator}" (should be ">")`,
-          severity: 'warning',
-          correction: `Change to: ${varName} > 0`,
-        });
+  // 2. Check for numeric boundary accuracy (preconditions/rules/constraints only, never postconditions)
+  if (!isPostcondition && !isExplicitlyUnsupported) {
+    const comparisons = extractNumericComparisons(candidate.condition);
+    for (const { varName, op, num } of comparisons) {
+      if (num === 0) {
+        const isRejectionBoundary = positiveRejectionCondition(requirement.text, candidate.condition) !== undefined;
+        const isNonNeg = /\b(?:non-negative|not be negative|must not be negative|greater than or equal to zero|>=\s*0)\b/.test(reqText);
+        const isGtZero = !isNonNeg && !isRejectionBoundary && /\b(?:greater than zero|must be positive|strictly positive)\b|>\s*0/.test(reqText);
+        if (isGtZero && (op === '>=' || op === '==' || op === '===' || op === '<=')) {
+          issues.push({
+            type: 'incorrect_boundary',
+            requirementId: candidate.requirementId,
+            message: `Requirement: "greater than zero" but condition uses "${op}" (should be ">")`,
+            severity: 'error',
+            correction: `Change to: ${varName} > 0`,
+          });
+        }
+        if (isNonNeg && (op === '>' || op === '<' || op === '<=')) {
+          issues.push({
+            type: 'incorrect_boundary',
+            requirementId: candidate.requirementId,
+            message: `Requirement: "non-negative / >= 0" but condition uses "${op}" (should be ">=")`,
+            severity: 'error',
+            correction: `Change to: ${varName} >= 0`,
+          });
+        }
+      } else {
+        const atLeastMatch = /\b(?:at least|greater than or equal to)\s+(\d+)\b/.exec(reqText);
+        if (atLeastMatch && Number(atLeastMatch[1]) === num && op === '>') {
+          issues.push({
+            type: 'incorrect_boundary',
+            requirementId: candidate.requirementId,
+            message: `Requirement: "at least ${num}" but condition uses ">" (should be ">=")`,
+            severity: 'error',
+            correction: `Change to: ${varName} >= ${num}`,
+          });
+        }
+        const atMostMatch = /\b(?:at most|less than or equal to|must not exceed(?:\s+the)?(?:\s+[a-z]+){0,4}\s+(?:limit\s+of\s+)?)\s*(\d+)\b/.exec(reqText);
+        if (atMostMatch && Number(atMostMatch[1]) === num && op === '<') {
+          issues.push({
+            type: 'incorrect_boundary',
+            requirementId: candidate.requirementId,
+            message: `Requirement: "at most / not exceed ${num}" but condition uses "<" (should be "<=")`,
+            severity: 'error',
+            correction: `Change to: ${varName} <= ${num}`,
+          });
+        }
+        const reqNumbers = new Set((reqText.match(/\b\d+\b/g) ?? []).map(Number));
+        if (reqNumbers.size > 0 && !reqNumbers.has(num) && candidate.supportedValidation === true) {
+          issues.push({
+            type: 'invented_constraint',
+            requirementId: candidate.requirementId,
+            message: `Condition uses numeric limit ${num} not present in requirement "${requirement.text}"`,
+            severity: 'error',
+          });
+        }
       }
     }
-    if (reqText.includes('greater than or equal') || reqText.includes('>= 0')) {
-      if (operator === '>') {
-        issues.push({
-          type: 'incorrect_boundary',
-          requirementId: candidate.requirementId,
-          message: `Requirement: "greater than or equal" but condition uses "${operator}" (should be ">=")`,
-          severity: 'warning',
-          correction: `Change to: ${varName} >= 0`,
-        });
-      }
+
+    // Check explicit positive-rejection polarity contradiction
+    const corrected = positiveRejectionCondition(requirement.text, candidate.condition);
+    if (corrected && corrected.replace(/\s/g, '') !== candidate.condition.replace(/\s/g, '')) {
+      issues.push({
+        type: 'incorrect_polarity',
+        requirementId: candidate.requirementId,
+        message: `Condition "${candidate.condition}" contradicts rejection requirement; expected "${corrected}"`,
+        severity: 'error',
+        correction: corrected,
+      });
     }
   }
 
-  // 3. Check polarity (required vs rejection condition)
-  const isRejectionKeyword = /reject|prevent|block|deny|disallow|must not/i.test(requirement.text);
-  const isRequiredKeyword = /must be|must have|required|ensure|allow|permit/i.test(requirement.text);
+  // 3. Check polarity (required vs rejection condition) for supported guard cases
+  if (!isExplicitlyUnsupported) {
+    const isRejectionKeyword = /reject|prevent|block|deny|disallow|must not/i.test(requirement.text);
+    const isRequiredKeyword = /must be|must have|required|ensure|allow|permit/i.test(requirement.text);
 
-  if (isRejectionKeyword && isRequiredKeyword) {
-    // Ambiguous, skip polarity check
-  } else if (isRejectionKeyword && !candidate.expectedEvidence.toLowerCase().includes('reject')) {
-    issues.push({
-      type: 'incorrect_polarity',
-      requirementId: candidate.requirementId,
-      message: `Requirement emphasizes rejection, but expected evidence doesn't mention rejecting`,
-      severity: 'warning',
-    });
+    if (isRejectionKeyword && isRequiredKeyword) {
+      // Ambiguous, skip polarity check
+    } else if (
+      isRejectionKeyword &&
+      !/reject|prevent|block|deny|disallow|guard|prohibit/i.test(candidate.expectedEvidence)
+    ) {
+      issues.push({
+        type: 'incorrect_polarity',
+        requirementId: candidate.requirementId,
+        message: `Requirement emphasizes rejection, but expected evidence doesn't mention rejecting`,
+        severity: 'warning',
+      });
+    }
   }
 
   // 4. Check for language-incompatible expressions
@@ -264,21 +357,76 @@ export function validateSemantics(
     });
   }
 
-  // 6. Check for state-change requirements marked as unsupported
+  // 6. Postconditions, operational useCases, nonFunctional, and invented constraints
   const isStateChange = /record|create|update|delete|add|remove|set|change|increase|decrease/i.test(requirement.text);
-  if (isStateChange && requirement.kind === 'postcondition') {
-    if (!candidate.validationType || candidate.validationType === 'entry_guard') {
+  if (isPostcondition) {
+    if (
+      candidate.supportedValidation === true ||
+      (isStateChange && (!candidate.validationType || !['state_update', 'unsupported'].includes(candidate.validationType)))
+    ) {
       issues.push({
         type: 'unsupported_type',
         requirementId: candidate.requirementId,
-        message: `Postcondition requires state change verification, but marked as simple guard`,
+        message: `Postcondition requires state change verification and cannot be statically verified as an entry guard`,
         severity: 'warning',
-        correction: 'Mark as state_update and mark supportedValidation: false for static-only analysis',
+        correction: 'Mark as state_update and supportedValidation: false',
+      });
+      if (candidate.supportedValidation === true) {
+        issues.push({
+          type: 'invented_constraint',
+          requirementId: candidate.requirementId,
+          message: `Postcondition cannot be marked supportedValidation: true for static entry-guard analysis`,
+          severity: 'error',
+          correction: 'Mark as state_update and supportedValidation: false',
+        });
+      }
+    }
+  }
+
+  const hasExplicitGuardCue = /\b(?:must be|must not|greater than|less than|at least|at most|non-negative|reject|null|empty|blank|one of:)\b|[<>]=?|!=/i.test(requirement.text);
+  if ((requirement.kind === 'useCase' || requirement.kind === 'nonFunctional') && !hasExplicitGuardCue) {
+    if (candidate.supportedValidation === true) {
+      issues.push({
+        type: 'invented_constraint',
+        requirementId: candidate.requirementId,
+        message: `${requirement.kind} requirement has no explicit static guard constraint; mark unsupported`,
+        severity: 'error',
+        correction: 'Mark validationType: unsupported and supportedValidation: false',
       });
     }
   }
 
-  // 7. Check expected evidence appropriateness
+  // 7. Requirement identity: detect when candidate title/text describes a different requirement
+  const reqTokens = contentTokens(requirement.text);
+  if (reqTokens.size >= 2) {
+    const titleTokens = contentTokens(candidate.title);
+    const candTokens = contentTokens(`${candidate.title} ${candidate.expectedEvidence} ${candidate.condition}`);
+    const ownTitleOverlap = [...reqTokens].filter(t => titleTokens.has(t)).length;
+    const ownAllOverlap = [...reqTokens].filter(t => candTokens.has(t)).length;
+    const otherBetter = allRequirements.some(other => {
+      if (other.id === requirement.id || !other.text) return false;
+      const otherTokens = contentTokens(other.text);
+      if (otherTokens.size < 2) return false;
+      const otherTitleOverlap = [...otherTokens].filter(t => titleTokens.has(t)).length;
+      const otherAllOverlap = [...otherTokens].filter(t => candTokens.has(t)).length;
+      if (ownAllOverlap === 0 && otherAllOverlap >= 2) return true;
+      return (
+        otherTitleOverlap >= 3 &&
+        otherTitleOverlap > ownTitleOverlap &&
+        otherTitleOverlap >= Math.ceil(otherTokens.size * 0.7)
+      );
+    });
+    if (otherBetter) {
+      issues.push({
+        type: 'requirement_identity',
+        requirementId: candidate.requirementId,
+        message: `Candidate text appears to describe a different requirement instead of ${candidate.requirementId}`,
+        severity: 'error',
+      });
+    }
+  }
+
+  // 8. Check expected evidence appropriateness
   const evidence = candidate.expectedEvidence.toLowerCase();
   const hasVagueEvidence = /unknown|maybe|possibly|probably|might|could/i.test(evidence);
   if (hasVagueEvidence) {
@@ -342,12 +490,12 @@ VALIDATION TYPES:
 - method_call, state_update, error_guard, unsupported
 
 GENERATION RULES:
-1. One candidate per requirement (best supportable pattern)
-2. Use EXACT boundary values from requirement
-3. Use CONCRETE variable names where identifiable
-4. Mark unsupported requirements explicitly
-5. For preconditions: generate ALLOWED condition (not rejection)
-6. For postconditions: mark as state_update if runtime-dependent
+1. One candidate per requirement matching that EXACT requirement's ID and text (never copy another requirement's text or limit)
+2. Use EXACT numeric boundary values from the requirement (e.g. "limit of 5" -> "activeLoanCount <= 5", NOT "< MAX_LIMIT")
+3. Use CONCRETE variable names where identifiable; do NOT invent thresholds or guards for useCase or nonFunctional requirements
+4. Mark useCase, nonFunctional, and postcondition requirements explicitly as unsupported/state_update with supportedValidation: false
+5. For preconditions/businessRules/constraints: generate ALLOWED condition (not rejection) and state in expectedEvidence what the entry guard rejects
+6. For postconditions: always mark as validationType: "state_update", supportedValidation: false
 
 REQUIREMENTS:
 ${reqList}
@@ -443,15 +591,24 @@ export async function generateCases(
 ): Promise<CoverageReport> {
   let lastError: Error | undefined;
   let accumulated: StaticCase[] = [];
-  for (let attempt = 0; attempt < Math.max(1, maxRetries); attempt++) {
+  const attempts = Math.max(1, maxRetries);
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const covered = new Set(accumulated.map(c => c.requirementId));
     const missing = p.requirements.filter(r => !covered.has(r.id));
     if (!missing.length) break;
     const subset = { ...p, requirements: missing };
+    const isLastAttempt = attempt === attempts - 1;
     try {
       const response = await transport(buildPrompt(subset));
-      const incoming = validateCasesWithCoverage(response, subset).cases;
-      accumulated = [...accumulated, ...incoming].slice(0, 100);
+      const incoming = validateCasesWithCoverage(response, subset, { semanticValidation: false }).cases;
+      const accepted = isLastAttempt
+        ? incoming
+        : incoming.filter(c => {
+            const req = subset.requirements.find(r => r.id === c.requirementId);
+            if (!req) return false;
+            return !validateSemantics(c, req, p.requirements).some(i => i.severity === 'error');
+          });
+      accumulated = [...accumulated, ...accepted].slice(0, 100);
     } catch (e) { lastError = e instanceof Error ? e : new Error(String(e)); }
     if (accumulated.length >= 100) break;
   }

@@ -63,7 +63,10 @@ export function createAnalysisService(workspaceRoot: string): AnalysisService {
  * Determine gate status based on validation results.
  * Phase 8: Execution gate
  */
-export function determineGateStatus(result: ValidationResult | undefined): {
+export function determineGateStatus(
+  result: ValidationResult | undefined,
+  minPass: number = 2
+): {
   allowed: boolean;
   reason: string;
   passedCount: number;
@@ -91,8 +94,9 @@ export function determineGateStatus(result: ValidationResult | undefined): {
   const passedCount = new Set(passedFindings.map(f => f.ruleId)).size;
   const totalCount = result.findings.length;
 
-  // Require at least 2 distinct passed cases
-  const passed = passedCount >= 2;
+  // Require at least 2 distinct passed cases (or higher configured threshold)
+  const effectiveMinPass = Math.max(2, minPass);
+  const passed = passedCount >= effectiveMinPass;
 
   if (!passed && totalCount === 0) {
     return {
@@ -106,7 +110,7 @@ export function determineGateStatus(result: ValidationResult | undefined): {
   if (!passed) {
     return {
       allowed: false,
-      reason: `Only ${passedCount} of ${totalCount} validations passed (need 2)`,
+      reason: `Only ${passedCount} of ${totalCount} validations passed (need ${effectiveMinPass})`,
       passedCount,
       totalCount,
     };

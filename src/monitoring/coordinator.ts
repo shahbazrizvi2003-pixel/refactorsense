@@ -9,6 +9,7 @@
  */
 
 import * as vscode from 'vscode';
+import * as path from 'node:path';
 import { tracedValidate } from '../diagnostics/traced-validate';
 import { getActiveCursor } from '../diagnostics/editor-cursor';
 import { hashSource, summarize, trace } from '../diagnostics/trace';
@@ -40,7 +41,15 @@ interface AnalysisState {
   lastRunId?: number;
 }
 
-const analysisState: Map<string, AnalysisState> = new Map();
+function isInsideWorkspace(fileName: string, workspaceRoot: string): boolean {
+  const normFile = path.normalize(fileName);
+  const normRoot = path.normalize(workspaceRoot);
+  const prefix = normRoot.endsWith(path.sep) ? normRoot : normRoot + path.sep;
+  if (process.platform === 'win32') {
+    return normFile.toLowerCase().startsWith(prefix.toLowerCase());
+  }
+  return normFile.startsWith(prefix);
+}
 
 /**
  * Create a real-time analysis coordinator for a workspace and panel.
@@ -48,7 +57,8 @@ const analysisState: Map<string, AnalysisState> = new Map();
 export function createAnalysisCoordinator(
   workspaceRoot: string,
   panel: RefactorSensePanel,
-  onLiveStatus?: (result: ValidationResult | undefined) => void
+  onLiveStatus?: (result: ValidationResult | undefined) => void,
+  getMinPass: () => number = () => 2
 ): {
   onDocumentChange: (doc: TextDocument, trigger?: TraceTrigger) => void;
   onEditorChange: (editor: TextEditor | undefined, trigger?: TraceTrigger) => void;
@@ -56,6 +66,7 @@ export function createAnalysisCoordinator(
   getLastValidation: (uri: string) => ValidationResult | undefined;
   determineGateForFile: (uri: string) => { allowed: boolean; reason: string } | undefined;
 } {
+  const analysisState: Map<string, AnalysisState> = new Map();
   /**
    * Run analysis on a document with 500ms debounce.
    */
@@ -93,7 +104,7 @@ export function createAnalysisCoordinator(
 
         // Run validation
         const folder = vscode.workspace.workspaceFolders?.find(f => f.uri.fsPath === workspaceRoot);
-        if (!folder || !doc.fileName.startsWith(workspaceRoot + require('node:path').sep)) throw new Error('Outside workspace');
+        if (!folder || !isInsideWorkspace(doc.fileName, workspaceRoot)) throw new Error('Outside workspace');
         const { result, runId } = await tracedValidate(workspaceRoot, source, language, {
           trigger, docUri: uri, docVersion: doc.version, revision, cursor: getActiveCursor(uri),
         });
@@ -118,15 +129,18 @@ export function createAnalysisCoordinator(
         const s = summarize(result.findings);
         trace({ ...published, stage: 'publish', target: 'cache', counts: s.counts, case1: s.case1, cases: s.cases });
 
+        const minPass = Math.max(2, getMinPass());
+
         // Update sidebar with validation results
         const displayData = formatValidationForDisplay(
           doc.fileName,
           result.context,
-          result.findings
+          result.findings,
+          minPass
         );
 
         // Determine gate status
-        const gateStatus = determineGateStatus(result);
+        const gateStatus = determineGateStatus(result, minPass);
         displayData.gateStatus = gateStatus;
 
         // Post to sidebar
@@ -174,14 +188,20 @@ export function createAnalysisCoordinator(
       const uri = doc.uri.toString();
       const state = analysisState.get(uri) || { pending: false, lastVersion: 0 };
 
+      if (trigger === 'watcher-refresh') {
+        state.lastResult = undefined;
+      }
+
       // If we have a recent result, use it
       if (state.lastResult) {
+        const minPass = Math.max(2, getMinPass());
         const displayData = formatValidationForDisplay(
           vscode.workspace.asRelativePath(doc.fileName),
           state.lastResult.context,
-          state.lastResult.findings
+          state.lastResult.findings,
+          minPass
         );
-        const gateStatus = determineGateStatus(state.lastResult);
+        const gateStatus = determineGateStatus(state.lastResult, minPass);
         displayData.gateStatus = gateStatus;
 
         panel.post({
@@ -216,7 +236,7 @@ export function createAnalysisCoordinator(
     const result = getLastValidation(uri);
     if (!result) return undefined;
 
-    const status = determineGateStatus(result);
+    const status = determineGateStatus(result, getMinPass());
     trace({
       stage: 'consume', target: 'gate', docUri: uri, runId: analysisState.get(uri)?.lastRunId,
       detail: `allowed=${status.allowed} ${status.passedCount}/${status.totalCount}`,

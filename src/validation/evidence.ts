@@ -3,6 +3,7 @@ import { positiveRejectionCondition, type StaticCase } from '../ai/generator';
 import type { Requirement } from '../requirements/types';
 import type { Finding } from '../gate/gate';
 import { evaluatePythonContract, identifierKey } from './python-contracts';
+import { patternRegistry } from './patterns';
 export interface ValidationContext { cases: StaticCase[]; root?: Node; requirements: Requirement[]; sourceVersion: number }
 const inverse: Record<string,string> = {'>=':'<','<=':'>','>':'<=','<':'>=','==':'!=','!=':'=='};
 const reverse: Record<string,string> = {'>=':'<=','<=':'>=','>':'<','<':'>','==':'==','!=':'!='};
@@ -17,12 +18,36 @@ function predicate(n: Node): string | undefined {
   const child=children(n)[0]; if (!child || !/^(?:!|not\b)/.test(n.text.trim())) return;
   const p=predicate(child); const m=p && comparison.exec(p); return m ? m[1]+inverse[m[2]]+m[3] : undefined;
  }
+ // Phase 06.1: Handle member access (this.field)
+ if (n.type === 'member_access' || n.type === 'field_access') {
+   const obj = n.childForFieldName('object');
+   const field = n.childForFieldName('field');
+   
+   if (obj?.text === 'this' && field) {
+     const fieldName = field.text;
+     const parent = n.parent;
+     if (parent && ['binary_expression','comparison_operator'].includes(parent.type)) {
+       const parentText = parent.text.replace(/\s/g, '');
+       const m = comparison.exec(parentText);
+       if (m && m[1].includes(fieldName)) {
+         return m[1] + m[2] + m[3];
+       }
+       const identifierComparison = /^this\.([A-Za-z_]\w*)\s*(>=|<=|>|<|==|!=)\s*([A-Za-z_]\w*)$/.exec(parentText);
+       if (identifierComparison && identifierComparison[1] === fieldName) {
+         return identifierComparison[1] + identifierComparison[2] + identifierComparison[3];
+       }
+     }
+     return fieldName + '==true';
+   }
+ }
  if (n.type === 'identifier') return n.text+'==true';
  if (!['binary_expression','comparison_operator'].includes(n.type)) return;
  const text=n.text.replace(/\bis\s+not\b/g,'!=').replace(/\bis\b/g,'==').replace(/\s/g,'');
  const m=comparison.exec(text); if(m) return m[1]+m[2]+m[3].replace('None','null').replace('True','true').replace('False','false');
  const r=/^(-?\d+|null|None|true|false|True|False)(>=|<=|==|!=|>|<)([A-Za-z_]\w*)$/.exec(text);
- return r ? r[3]+reverse[r[2]]+r[1].replace('None','null').replace('True','true').replace('False','false') : undefined;
+ if (r) return r[3]+reverse[r[2]]+r[1].replace('None','null').replace('True','true').replace('False','false');
+ const idPair=/^([A-Za-z_]\w*)(>=|<=|==|!=|>|<)([A-Za-z_]\w*)$/.exec(text);
+ return idPair ? idPair[1]+idPair[2]+idPair[3] : undefined;
 }
 function throwsDirectly(n: Node | null): boolean {
  if (!n) return false;
@@ -50,6 +75,31 @@ function pythonParameter(fn: Node, name: string): string | undefined {
 function findMatchingFunction(fns: Node[], name: string): Node | null {
  const candidates = fns.filter(fn => fn.type === 'function_definition' ? !!pythonParameter(fn, name) : hasParameter(fn, name));
  if (candidates.length === 1) return candidates[0];
+ 
+ // Phase 06.1: Check for instance fields in Java classes; only match when a single method references the field
+ const fieldMatches: Node[] = [];
+ const fieldRef = new RegExp(`\\b${name}\\b`);
+ for (const fn of fns) {
+   if (fn.type === 'method_declaration') {
+     let parent = fn.parent;
+     while (parent && parent.type !== 'class_declaration') {
+       parent = parent.parent;
+     }
+
+     if (parent && parent.type === 'class_declaration') {
+       const classBody = parent.childForFieldName('body');
+       if (classBody) {
+         const fields = children(classBody).filter(c => c.type === 'field_declaration');
+         const hasField = fields.some(field => extractFieldNameFromDeclaration(field) === name);
+         if (hasField && fieldRef.test(fn.childForFieldName('body')?.text ?? '')) {
+           fieldMatches.push(fn);
+         }
+       }
+     }
+   }
+ }
+ if (fieldMatches.length === 1) return fieldMatches[0];
+ 
  // A direct instance-membership lookup cannot enforce an entry rejection guard.
  // Ignore it only when resolving competing Python parameter owners.
  if (candidates.every(fn => fn.type === 'function_definition')) {
@@ -61,6 +111,22 @@ function findMatchingFunction(fns: Node[], name: string): Node | null {
   if (owners.length === 1 && owners[0].parent?.type === 'block' &&
       owners[0].parent?.parent?.type === 'class_definition' &&
       candidates.every(fn => fn.parent?.id === owners[0].parent?.id)) return owners[0];
+ }
+ return null;
+}
+
+function extractFieldNameFromDeclaration(node: Node): string | null {
+ const declarators = node.childForFieldName('declarator') || node.childForFieldName('declarators');
+ if (declarators) {
+   const declArray = declarators.type === 'declarators' ? children(declarators) : [declarators];
+   for (const decl of declArray) {
+     if (decl.type === 'variable_declarator') {
+       const name = decl.childForFieldName('name');
+       if (name && name.type === 'identifier') {
+         return name.text;
+       }
+     }
+   }
  }
  return null;
 }
@@ -196,24 +262,38 @@ export function evaluateCandidates(cases: StaticCase[], root?: Node, requirement
   const contract = evaluatePythonContract(c, req, requirements, fns, base);
   if (contract) return contract;
 
-  // Check if this case explicitly cannot be verified
+  // Check if this case explicitly cannot be verified (early exit before pattern registry)
   if (c.validationType === 'unsupported' || c.supportedValidation === false || /Cannot verify/i.test(c.expectedEvidence)) return {...base,message:c.title+': '+c.expectedEvidence};
-  
+
+  const candidate = c.condition.trim();
   const explicit=/^\s*precondition:\s*(.*?)\s*\.?\s*$/i.exec(req.text)?.[1];
-  const candidate=explicit ?? c.condition.trim();
-  const corrected = positiveRejectionCondition(req.text, candidate);
-  if (corrected && corrected.replace(/\s/g,'') !== candidate.replace(/\s/g,'')) {
+  const finalCandidate = explicit ?? candidate;
+  const corrected = positiveRejectionCondition(req.text, finalCandidate);
+  if (corrected && corrected.replace(/\s/g,'') !== finalCandidate.replace(/\s/g,'')) {
    return {...base,message:c.title+': candidate contradicts explicit rejection boundary; regenerate cases'};
   }
   
-  const expanded = expandedPythonGuard(candidate, req, fns, base);
+  const expanded = expandedPythonGuard(finalCandidate, req, fns, base);
   if (expanded) return expanded;
 
+  // Phase 06.4: Try PatternRegistry evaluators (only for non-Python or after explicit/safety checks)
+  const isPythonOnly = fns.every(fn => fn.type === 'function_definition');
+  if (!isPythonOnly) {
+    for (const pattern of Object.values(patternRegistry)) {
+      if (pattern.predicate(finalCandidate)) {
+        const result = pattern.evaluator(finalCandidate, fns, base, req);
+        if (result !== undefined) {
+          return result;
+        }
+      }
+    }
+  }
+
   // Try numeric/boolean comparison (original pattern)
-  const m=simpleComparison.exec(/^[A-Za-z_]\w*$/.test(candidate)?candidate+'==true':candidate.replace(/\s/g,''));
+  const m=simpleComparison.exec(/^[A-Za-z_]\w*$/.test(finalCandidate)?finalCandidate+'==true':finalCandidate.replace(/\s/g,''));
   if(m) {
    const fn = findMatchingFunction(fns, m[1]);
-   if (!fn) return pythonFieldGuard(candidate,fns,base) ?? {...base,message:c.title+': no unique matching parameter'};
+   if (!fn) return pythonFieldGuard(finalCandidate,fns,base) ?? {...base,message:c.title+': no unique matching parameter'};
    const [,candidateName,op,raw]=m; const name=fn.type==='function_definition' ? pythonParameter(fn,candidateName)! : candidateName; const value=raw.replace('None','null').replace('True','true').replace('False','false');
    if(['null','true','false'].includes(value) && !['==','!='].includes(op)) return base;
    
@@ -222,23 +302,74 @@ export function evaluateCandidates(cases: StaticCase[], root?: Node, requirement
     if(stmt.type!=='if_statement' || stmt.childForFieldName('alternative') || !throwsDirectly(stmt.childForFieldName('consequence'))) break;
     const cond=stmt.childForFieldName('condition'); const actual=cond && predicate(cond);
     if(!actual) {
-     // Only skip an unrelated, direct Python rejection guard. Never skip a
-     // guard mentioning the target, or a statement that may mutate it.
-     if (fn.type === 'function_definition' && cond && !cond.text.includes(':=') && !new RegExp('\\b'+name+'\\b').test(cond.text)) continue;
+     // Skip an unrelated direct entry rejection guard (Java or Python) that does not mention target name.
+     if (cond && !cond.text.includes(':=') && !new RegExp('\\b'+name+'\\b').test(cond.text)) continue;
      break;
     }
-    const passed=actual===name+inverse[op]+value || (op==='==' && value==='true' && actual===name+'==false');
+    const passed=actual===name+inverse[op]+value || (op==='==' && value==='true' && actual===name+'==false') || (op==='==' && value==='false' && actual===name+'==true') || (op==='!=' && value==='false' && actual===name+'==true') || (op==='!=' && value==='true' && actual===name+'==false');
     const failed=actual===name+op+value; 
     if(passed || failed) return {...base,line:stmt.startPosition.row+1,column:stmt.startPosition.column,status:passed?'passed':'failed',message:c.title+(passed?': entry guard matches candidate condition':': entry guard rejects the required condition')};
    }
    return base;
   }
   
-  // Bounded exact rejection predicates. No substring or cross-function matching.
+  // Phase 06.1: Try field vs identifier comparisons (e.g., balance >= amount)
+  const identifierComparison = /^([A-Za-z_]\w*)\s*(>=|<=|==|!=|>|<)\s*([A-Za-z_]\w*)$/.exec(finalCandidate.replace(/\s/g,''));
+  if (identifierComparison) {
+   const [, lhs, op, rhs] = identifierComparison;
+   const fn = findMatchingFunction(fns, lhs);
+   if (fn) {
+     for (const stmt of children(fn.childForFieldName('body'))) {
+       if (stmt.type !== 'if_statement' || stmt.childForFieldName('alternative') || !throwsDirectly(stmt.childForFieldName('consequence'))) break;
+       const cond = stmt.childForFieldName('condition');
+       if (cond) {
+         const actual = predicate(cond);
+         if (actual) {
+           const passed = actual === lhs + inverse[op] + rhs;
+           const failed = actual === lhs + op + rhs;
+           if (passed || failed) {
+             return {...base, line: stmt.startPosition.row + 1, column: stmt.startPosition.column, status: passed ? 'passed' : 'failed', message: c.title + (passed ? ': entry guard matches candidate condition' : ': entry guard rejects the required condition')};
+           }
+         }
+       }
+     }
+   }
+  }
+  
+  // Phase 06.1: Try field patterns (this.field >= threshold)
   const compact = (x: string) => x.replace(/\s+/g, '');
-  const guard = /^(\w+)\.(?:isEmpty\(\)|contains(?:Key)?\(\w+\))$/.exec(candidate);
-  const length = /^(\w+)\.length\s*>\s*0$/.exec(candidate);
-  const pyLength = /^len\((\w+)\)\s*>\s*0$/.exec(candidate);
+  const fieldPattern = /^this\.([A-Za-z_]\w*)\s*(>=|<=|==|!=|>|<)\s*(-?\d+|null|true|false|[A-Za-z_]\w*)$/.exec(finalCandidate.replace(/\s/g, ''));
+  if (fieldPattern) {
+   const [, fieldName, op, raw] = fieldPattern;
+   const fn = findMatchingFunction(fns, fieldName);
+   if (fn) {
+     const value = raw.replace('null', 'null').replace('true', 'true').replace('false', 'false');
+     
+     for (const stmt of children(fn.childForFieldName('body'))) {
+       if (stmt.type !== 'if_statement' || stmt.childForFieldName('alternative') || !throwsDirectly(stmt.childForFieldName('consequence'))) break;
+       const cond = stmt.childForFieldName('condition');
+       if (cond) {
+         const actual = predicate(cond);
+         if (actual) {
+           const passed = actual === fieldName + inverse[op] + value || 
+                         (op === '==' && value === 'true' && actual === fieldName + '==false') ||
+                         (op === '==' && value === 'false' && actual === fieldName + '==true') ||
+                         (op === '!=' && value === 'false' && actual === fieldName + '==true') ||
+                         (op === '!=' && value === 'true' && actual === fieldName + '==false');
+           const failed = actual === fieldName + op + value;
+           if (passed || failed) {
+             return {...base, line: stmt.startPosition.row + 1, column: stmt.startPosition.column, status: passed ? 'passed' : 'failed', message: c.title + (passed ? ': entry guard matches candidate condition' : ': entry guard rejects the required condition')};
+           }
+         }
+       }
+     }
+   }
+  }
+  
+  // Bounded exact rejection predicates. No substring or cross-function matching.
+  const guard = /^(\w+)\.(?:isEmpty\(\)|contains(?:Key)?\(\w+\))$/.exec(finalCandidate);
+  const length = /^(\w+)\.length\s*>\s*0$/.exec(finalCandidate);
+  const pyLength = /^len\((\w+)\)\s*>\s*0$/.exec(finalCandidate);
   if (guard || length || pyLength) {
    const name = (guard || length || pyLength)![1];
    const fn = findMatchingFunction(fns, name);

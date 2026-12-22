@@ -1,165 +1,120 @@
 /**
- * VSIX Packaging Verification (Phase 06 Fix)
- * 
- * Verifies that all required runtime assets exist in generated VSIX:
- * - Exact three WASM files (tree-sitter, java, python)
- * - Extension bundle with expected structure
- * - Minimum size threshold
- * - Metadata and checksums
- * 
+ * VSIX Packaging Verification
+ *
+ * Verifies using pure Node (no external zip dependency) that all required
+ * runtime assets exist in the generated VSIX:
+ * - Exact three WASM files (web-tree-sitter, tree-sitter-java, tree-sitter-python)
+ * - Extension bundle at extension/dist/extension.js
+ * - extension/package.json matching local package.json version & name
+ * - Realistic VSIX size threshold (0.5 - 10 MB)
+ *
  * Run after: npm run package
  */
 
 const fs = require('fs');
-const path = require('path');
+const zlib = require('zlib');
 const crypto = require('crypto');
 
-// PowerShell-safe color codes
-const colors = {
-  reset: '\x1b[0m',
-  green: '\x1b[32m',
-  red: '\x1b[31m',
-  yellow: '\x1b[33m',
-  cyan: '\x1b[36m',
-};
+const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 
-const log = (msg, color = 'reset') => console.log(`${colors[color]}${msg}${colors.reset}`);
-
-log('='.repeat(70), 'cyan');
-log('VSIX Package Verification (v2.1.7)', 'cyan');
-log('='.repeat(70), 'cyan');
-
-// Step 1: Find VSIX file
-let vsixFile;
-try {
-  const files = fs.readdirSync('.').filter(f => f.match(/refactorsense-\d+\.\d+\.\d+\.vsix$/));
-  if (files.length === 0) {
-    log('✗ ERROR: No VSIX file found in current directory', 'red');
-    process.exit(1);
+function listAndReadZip(buf) {
+  const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (eocd < 0) throw new Error('Invalid VSIX/ZIP archive (missing EOCD)');
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  const entries = new Map();
+  for (let i = 0; i < count; i++) {
+    const method = buf.readUInt16LE(p + 10);
+    const csize = buf.readUInt32LE(p + 20);
+    const usize = buf.readUInt32LE(p + 24);
+    const nlen = buf.readUInt16LE(p + 28);
+    const elen = buf.readUInt16LE(p + 30);
+    const clen = buf.readUInt16LE(p + 32);
+    const lho = buf.readUInt32LE(p + 42);
+    const name = buf.slice(p + 46, p + 46 + nlen).toString('utf8').replace(/\\/g, '/');
+    entries.set(name, {
+      size: usize,
+      read: () => {
+        const dataStart = lho + 30 + buf.readUInt16LE(lho + 26) + buf.readUInt16LE(lho + 28);
+        const raw = buf.slice(dataStart, dataStart + csize);
+        return method === 0 ? raw : zlib.inflateRawSync(raw);
+      },
+    });
+    p += 46 + nlen + elen + clen;
   }
-  vsixFile = files.sort((a, b) => {
-    const statA = fs.statSync(a);
-    const statB = fs.statSync(b);
-    return statB.mtimeMs - statA.mtimeMs;
-  })[0];
-  
-  log(`✓ Found VSIX: ${vsixFile}`, 'green');
-} catch (e) {
-  log(`✗ ERROR: Failed to find VSIX: ${e.message}`, 'red');
+  return entries;
+}
+
+console.log('='.repeat(70));
+console.log(`VSIX Package Verification (v${pkg.version})`);
+console.log('='.repeat(70));
+
+const files = fs.readdirSync('.').filter(f => /^refactorsense-\d+\.\d+\.\d+\.vsix$/.test(f));
+if (files.length === 0) {
+  console.error('ERROR: No VSIX file found in current directory');
   process.exit(1);
 }
+const vsixFile = files.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+console.log(`Found VSIX: ${vsixFile}`);
 
-// Step 2: Verify file size
-const stats = fs.statSync(vsixFile);
-const sizeMB = (stats.size / (1024 * 1024)).toFixed(2);
-const minMB = 10; // Minimum expected size
-const maxMB = 25; // Maximum expected size
+const buf = fs.readFileSync(vsixFile);
+const sizeMB = (buf.length / (1024 * 1024)).toFixed(2);
+console.log(`Size: ${sizeMB} MB`);
 
-log(`\nSize: ${sizeMB} MB`, 'cyan');
-if (stats.size < minMB * 1024 * 1024 || stats.size > maxMB * 1024 * 1024) {
-  log(`✗ WARNING: Size outside expected range (${minMB}-${maxMB} MB)`, 'yellow');
-} else {
-  log(`✓ Size within expected range`, 'green');
+let hasErrors = false;
+if (buf.length < 0.5 * 1024 * 1024 || buf.length > 10 * 1024 * 1024) {
+  console.error(`ERROR: Size ${sizeMB} MB outside expected range (0.5-10 MB)`);
+  hasErrors = true;
 }
 
-// Step 3: Extract and verify WASM files
-const AdmZip = (() => {
-  try {
-    return require('adm-zip');
-  } catch {
-    // Fallback: use native unzip or powershell (slower)
-    log('⚠ Note: adm-zip not installed; using slower file listing', 'yellow');
-    return null;
-  }
-})();
+const entries = listAndReadZip(buf);
 
-let wasmFiles = [];
-let hasErrors = false;
+const requiredWasm = [
+  'extension/wasm/web-tree-sitter.wasm',
+  'extension/wasm/tree-sitter-java.wasm',
+  'extension/wasm/tree-sitter-python.wasm',
+];
 
-if (AdmZip) {
-  try {
-    const zip = new AdmZip(vsixFile);
-    const entries = zip.getEntries();
-    
-    // Required WASM files (exact names)
-    const requiredWasm = [
-      'extension/wasm/tree-sitter.wasm',
-      'extension/wasm/tree-sitter-java.wasm',
-      'extension/wasm/tree-sitter-python.wasm',
-    ];
-    
-    log('\nWASM Files:', 'cyan');
-    for (const required of requiredWasm) {
-      const found = entries.find(e => e.entryName === required);
-      if (found) {
-        const size = (found.header.size / 1024).toFixed(2);
-        log(`  ✓ ${required} (${size} KB)`, 'green');
-        wasmFiles.push(required);
-      } else {
-        log(`  ✗ MISSING: ${required}`, 'red');
-        hasErrors = true;
-      }
-    }
-    
-    // Verify required structure
-    log('\nBundle Structure:', 'cyan');
-    const requiredPaths = [
-      'extension/out/extension.js',
-      'extension/package.json',
-      'package.nls.json',
-    ];
-    
-    for (const required of requiredPaths) {
-      const found = entries.find(e => e.entryName === required);
-      if (found) {
-        log(`  ✓ ${required}`, 'green');
-      } else {
-        log(`  ✗ MISSING: ${required}`, 'red');
-        hasErrors = true;
-      }
-    }
-    
-    // Check metadata
-    log('\nMetadata:', 'cyan');
-    const pkgJsonEntry = entries.find(e => e.entryName === 'extension/package.json');
-    if (pkgJsonEntry) {
-      const pkgJson = JSON.parse(pkgJsonEntry.getData().toString('utf8'));
-      log(`  ✓ Version: ${pkgJson.version}`, 'green');
-      log(`  ✓ Name: ${pkgJson.name}`, 'green');
-      
-      if (pkgJson.version !== '2.1.7') {
-        log(`  ⚠ Version mismatch: expected 2.1.7, got ${pkgJson.version}`, 'yellow');
-      }
-    } else {
-      log(`  ✗ MISSING: package.json`, 'red');
-      hasErrors = true;
-    }
-    
-  } catch (e) {
-    log(`✗ ERROR: Failed to read VSIX contents: ${e.message}`, 'red');
+console.log('\nWASM Files:');
+for (const reqPath of requiredWasm) {
+  const entry = entries.get(reqPath);
+  if (entry && entry.size > 0) {
+    console.log(`  OK ${reqPath} (${(entry.size / 1024).toFixed(2)} KB)`);
+  } else {
+    console.error(`  MISSING: ${reqPath}`);
     hasErrors = true;
   }
-} else {
-  log('⚠ Skipping detailed VSIX validation (adm-zip not available)', 'yellow');
 }
 
-// Step 4: Compute file hash
-log('\nChecksum:', 'cyan');
-try {
-  const fileBuffer = fs.readFileSync(vsixFile);
-  const hash = crypto.createHash('sha256').update(fileBuffer).digest('hex');
-  log(`  SHA-256: ${hash.substring(0, 16)}...`, 'green');
-} catch (e) {
-  log(`  ✗ Failed to compute hash: ${e.message}`, 'red');
+console.log('\nBundle Structure:');
+for (const reqPath of ['extension/dist/extension.js', 'extension/package.json']) {
+  const entry = entries.get(reqPath);
+  if (entry && entry.size > 0) {
+    console.log(`  OK ${reqPath} (${(entry.size / 1024).toFixed(2)} KB)`);
+  } else {
+    console.error(`  MISSING: ${reqPath}`);
+    hasErrors = true;
+  }
 }
 
-// Final Result
-log('\n' + '='.repeat(70), 'cyan');
+const pkgEntry = entries.get('extension/package.json');
+if (pkgEntry) {
+  const vsixPkg = JSON.parse(pkgEntry.read().toString('utf8'));
+  console.log(`\nMetadata: name=${vsixPkg.name}, version=${vsixPkg.version}`);
+  if (vsixPkg.name !== pkg.name) {
+    console.error(`ERROR: Name mismatch (expected ${pkg.name}, got ${vsixPkg.name})`);
+    hasErrors = true;
+  }
+  if (vsixPkg.version !== pkg.version) {
+    console.warn(`WARNING: VSIX version (${vsixPkg.version}) differs from package.json (${pkg.version})`);
+  }
+}
+
+const hash = crypto.createHash('sha256').update(buf).digest('hex');
+console.log(`\nSHA-256: ${hash.slice(0, 16)}...`);
+console.log('='.repeat(70));
 if (hasErrors) {
-  log('✗ VERIFICATION FAILED: See errors above', 'red');
+  console.error('VERIFICATION FAILED');
   process.exit(1);
-} else {
-  log('✓ VERIFICATION PASSED: VSIX is valid and ready to publish', 'green');
-  log('='.repeat(70), 'cyan');
-  process.exit(0);
 }
+console.log('VERIFICATION PASSED');

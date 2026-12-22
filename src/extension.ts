@@ -91,9 +91,10 @@ export function activate(context: vscode.ExtensionContext): void {
         statusBarItem.backgroundColor = undefined;
         return;
       }
-      const gate = determineGateStatus(result);
-      updateStatusBar({ ...gate, minPass: 2, results: result.findings });
-    });
+      const minPass = Math.max(2, readConfig().minPassCount);
+      const gate = determineGateStatus(result, minPass);
+      updateStatusBar({ ...gate, minPass, results: result.findings });
+    }, () => readConfig().minPassCount);
     
     // Hook real-time analysis to text changes (500ms debounce)
     context.subscriptions.push(
@@ -399,7 +400,8 @@ export function activate(context: vscode.ExtensionContext): void {
             }).then(r => { runId = r.runId; return r.result; }).catch(() => undefined)
           : undefined;
         if (lastValidation) {
-          const gateStatus = determineGateStatus(lastValidation);
+          const effectiveMinPass = Math.max(2, config.minPassCount);
+          const gateStatus = determineGateStatus(lastValidation, effectiveMinPass);
           
           logSection('Requirement validation');
           log(`Module: ${lastValidation.context.ambiguous ? 'Ambiguous' : 'Determined'}`);
@@ -416,14 +418,15 @@ export function activate(context: vscode.ExtensionContext): void {
             allowed: gateStatus.allowed && !gate.parseError,
             passedCount: gateStatus.passedCount,
             totalCount: gateStatus.totalCount,
-            minPass: 2,
+            minPass: effectiveMinPass,
           };
           
           // Send detailed validation result to sidebar for display
           const displayData = formatValidationForDisplay(
             path.basename(filePath),
             lastValidation.context,
-            lastValidation.findings
+            lastValidation.findings,
+            effectiveMinPass
           );
           displayData.gateStatus = gateStatus;
           

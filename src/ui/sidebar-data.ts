@@ -105,7 +105,8 @@ export async function getSidebarData(root: string): Promise<SidebarData> {
 export function formatValidationForDisplay(
   fileName: string,
   context: CodeContext,
-  findings: Finding[]
+  findings: Finding[],
+  minPass: number = 2
 ): ValidationDisplayData {
   const passedFindings = findings.filter(f => f.status === 'passed');
   const failedFindings = findings.filter(f => f.status === 'failed');
@@ -114,6 +115,7 @@ export function formatValidationForDisplay(
   const passedCount = new Set(passedFindings.map(f => f.ruleId)).size;
   const failedCount = new Set(failedFindings.map(f => f.ruleId)).size;
   const unverifiedCount = new Set(unverifiedFindings.map(f => f.ruleId)).size;
+  const effectiveMinPass = Math.max(2, minPass);
 
   return {
     fileName,
@@ -135,8 +137,8 @@ export function formatValidationForDisplay(
       line: f.line,
     })),
     gateStatus: {
-      allowed: passedCount >= 2,
-      reason: passedCount >= 2 ? `${passedCount} passed` : `Only ${passedCount} passed (need 2)`,
+      allowed: passedCount >= effectiveMinPass,
+      reason: passedCount >= effectiveMinPass ? `${passedCount} passed` : `Only ${passedCount} passed (need ${effectiveMinPass})`,
     },
     timestamp: Date.now(),
   };
