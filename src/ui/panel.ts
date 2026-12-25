@@ -11,7 +11,8 @@ export type PanelMessage =
   | { type: 'notJava' }
   | { type: 'running'; language: 'java' | 'python'; fileName: string }
   | { type: 'sidebarData'; data: SidebarData }
-  | { type: 'validationResult'; fileName: string; validation: ValidationDisplayData };
+  | { type: 'validationResult'; fileName: string; validation: ValidationDisplayData }
+  | { type: 'jumpToLine'; line: number; column?: number };
 
 export class RefactorSensePanel implements vscode.WebviewViewProvider {
   public static readonly viewId = 'refactorsense.panel';
@@ -33,7 +34,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     this.setupDataRefresh();
 
     // Handle all messages from the webview buttons
-    webviewView.webview.onDidReceiveMessage((msg: { type: string; line?: number }) => {
+    webviewView.webview.onDidReceiveMessage((msg: { type: string; line?: number; column?: number }) => {
       switch (msg.type) {
         case 'runCurrent':
           void vscode.commands.executeCommand('refactorsense.run');
@@ -47,7 +48,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
           if (msg.line && msg.line > 0) {
             const editor = vscode.window.activeTextEditor;
             if (editor) {
-              const pos = new vscode.Position(msg.line - 1, 0);
+              const pos = new vscode.Position(msg.line - 1, msg.column || 0);
               editor.selection = new vscode.Selection(pos, pos);
               editor.revealRange(
                 new vscode.Range(pos, pos),
@@ -370,7 +371,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
     </div>
     <div class="counter unverified">
       <div class="counter-num" id="project-unverified">0</div>
-      <div class="counter-label">Unverified</div>
+      <div class="counter-label" title="Requirements whose generated candidates were classified as supported by AI. Not proven by analysis.">AI-supported reqs</div>
     </div>
   </div>
 
@@ -401,7 +402,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
   <div class="status-item">
     <span class="status-icon" style="color: #2196f3;">📈</span>
     <div class="status-label">
-      <div class="label-title" id="coverage-pct">-% coverage</div>
+      <div class="label-title" id="coverage-pct">-% represented</div>
       <div class="label-desc" id="coverage-desc">0 of 0 requirements covered</div>
     </div>
   </div>
@@ -525,6 +526,18 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
       document.querySelectorAll('#test-cases-list .test-case').forEach(el => { el.hidden = filter.value !== 'all' && el.dataset.status !== filter.value; });
     }
     filter.addEventListener('change', applyFilter);
+
+    // ── Line Number Navigation ───────────────────────────────────────
+    document.addEventListener('click', function(e) {
+      const target = e.target;
+      if (target && target.classList && target.classList.contains('line-number-link')) {
+        const line = parseInt(target.dataset.line || '0', 10);
+        const col = parseInt(target.dataset.col || '0', 10);
+        if (line > 0) {
+          vscode.postMessage({ type: 'jumpToLine', line, column: col });
+        }
+      }
+    });
     // ── Message Listener ──────────────────────────────────────────────
     window.addEventListener('message', e => {
       const m = e.data;
@@ -561,13 +574,13 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
         
         // PROJECT-WIDE statistics
         projectTotalCases.textContent = d.casesCount;
-        projectUnverified.textContent = d.unverifiedCount;
+        projectUnverified.textContent = d.coverageInfo?.supportedRequirements ?? '—';
         
         // Update coverage information
         if (d.coverageInfo) {
           const pct = d.coverageInfo.coveragePercentage;
-          coveragePct.textContent = pct + '% coverage';
-          coverageDesc.textContent = d.coverageInfo.coveredRequirements + ' of ' + d.coverageInfo.totalRequirements + ' requirements represented; ' + (d.coverageInfo.supportedRequirements ?? 0) + ' AI-classified supported';
+          coveragePct.textContent = pct + '% represented';
+          coverageDesc.textContent = d.coverageInfo.coveredRequirements + ' of ' + d.coverageInfo.totalRequirements + ' requirements represented; ' + (d.coverageInfo.supportedRequirements ?? 0) + ' AI-classified supported' + (d.coverageInfo.uncoveredRequirements?.length ? '; missing: ' + d.coverageInfo.uncoveredRequirements.join(', ') : '');
           
           // Color code the coverage percentage
           if (pct === 100) {
@@ -615,7 +628,7 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
         }
         
         gateTitle.textContent = v.gateStatus.allowed ? 'Gate Allowed' : 'Gate Blocked';
-        gateDesc.textContent = v.gateStatus.reason;
+        gateDesc.textContent = v.gateStatus.reason + (v.gateStatus.allowed ? ' — minimum met, not full compliance' : '');
         
         // Update case counts for current file
         countPassed.textContent = v.passedCount;
@@ -669,9 +682,13 @@ export class RefactorSensePanel implements vscode.WebviewViewProvider {
             }
             
             // Validation Result Message
-            html += '<div style="font-size: 0.85em; color: var(--vscode-descriptionForeground); margin-top: 4px;">';
-            html += esc(c.message);
-            if (c.line) html += ' <strong style="color: #2196f3;">@ line ' + c.line + '</strong>';
+            html += '<div style="font-size: 0.85em; color: var(--vscode-descriptionForeground); margin-top: 4px; display: flex; justify-content: space-between; align-items: center;">';
+            html += '<span>' + esc(c.message) + '</span>';
+            if (c.sourceLocation?.available) {
+              html += '<span style="margin-left: 8px; cursor: pointer; color: #2196f3; font-weight: 600; text-decoration: underline; min-width: 50px; text-align: right;" data-line="' + c.sourceLocation.line + '" data-col="' + (c.sourceLocation.column || 0) + '" class="line-number-link">📍 ' + c.sourceLocation.line + '</span>';
+            } else if (c.status === 'unverified' && c.line) {
+              html += '<span style="margin-left: 8px; color: var(--vscode-descriptionForeground); font-size: 0.9em;">No verified source</span>';
+            }
             html += '</div>';
             
             html += '</div></div>';

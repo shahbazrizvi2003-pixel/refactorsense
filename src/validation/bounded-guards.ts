@@ -134,8 +134,12 @@ export function evaluateBoundedNumeric(c:StaticCase,req:Requirement,fns:Node[],b
   const python=fn.type==='function_definition';
   const integer=python?whole:children(fn.childForFieldName('parameters')).some(p=>p.childForFieldName('name')?.text===lhs && /^(?:int|long|short|byte)$/.test(p.childForFieldName('type')?.text??''));
   let typeChecked=false;
-  const reject:Relation[][][]=[]; // disjunction of conjunctions, grouped by guard
-  let last:Guard|undefined;
+  
+  // Collect guards and test each one INDEPENDENTLY
+  // KEY FIX: Don't accumulate all guards to test contradictions together.
+  // Instead, test each guard separately to see if it proves this specific requirement.
+  const guardCandidates: Array<{guard: Guard; clauses: Relation[][] }> = [];
+  
   for(const g of guards(fn)){
     if(!mentions(g.condition,[lhs,...(rhs?[rhs]:[])]))continue;
     const clauses:Relation[][]=[];
@@ -151,30 +155,95 @@ export function evaluateBoundedNumeric(c:StaticCase,req:Requirement,fns:Node[],b
       }
       if(con.length)clauses.push(con);
     }
-    if(clauses.length){reject.push(clauses);last=g;}
+    if(clauses.length){guardCandidates.push({guard: g, clauses});}
   }
-  if(!last) return undefined;
+  if(!guardCandidates.length) return undefined;
   if(whole && (python ? !typeChecked : !integer)) return base;
+  
   if(pair){
     // Relative order has exactly three finite numeric partitions.
-    const equal = [-1,0,1].every(v=>reject.some(g=>g.some(cl=>cl.every(a=>compare(v,a.op,0))))===!compare(v,first.op,0));
-    return finding(base,last,equal?'passed':'failed',equal?'entry guards match required comparison':'entry guards contradict required comparison');
+    // Check each guard independently
+    for(const {guard: g, clauses: reject} of guardCandidates){
+      const equal = [-1,0,1].every(v=>reject.some(cl=>cl.every(a=>compare(v,a.op,0)))===!compare(v,first.op,0));
+      if(equal) return finding(base,g,'passed','entry guards match required comparison');
+    }
+    return finding(base,guardCandidates[guardCandidates.length-1].guard,'failed','entry guards contradict required comparison');
   }
-  const bounds=[...r,...reject.flat(2)].map(a=>a.value!);
-  if(bounds.some(x=>!Number.isFinite(x)||Math.abs(x)>1e12))return base;
-  const sorted=[...new Set(bounds)].sort((a,b)=>a-b);
-  const points=sorted.flatMap((v,i)=>[v, ...(i?[ (v+sorted[i-1])/2 ]:[])]);
-  points.push(sorted[0]-1,sorted[sorted.length-1]+1);
-  const samples=integer?[...new Set(points.flatMap(x=>[Math.floor(x),Math.ceil(x),Math.floor(x)-1,Math.ceil(x)+1]))]:points;
-  const allowed=(x:number)=>r.every(a=>compare(x,a.op,a.value!));
-  const rejected=(x:number)=>reject.some(g=>g.some(cl=>cl.every(a=>compare(x,a.op,a.value!))));
-  // Rejecting an explicitly allowed value is direct contradictory evidence.
-  if(samples.some(x=>allowed(x)&&rejected(x)))return finding(base,last,'failed','entry guard rejects values allowed by required boundary');
-  if(samples.every(x=>allowed(x)===!rejected(x)))return finding(base,last,'passed','entry guards match required numeric boundary');
+  
+  // For single-sided and range bounds: test each guard independently
+  // KEY CHANGE: For each guard, only compare IT against the requirement,
+  // not all guards accumulated together.
+  let lastGuard = guardCandidates[guardCandidates.length - 1].guard;
+  
+  // Determine the direction of THIS requirement (is it testing a lower or upper bound?)
+  const reqIsLowerBound = first.op.startsWith('>') || first.op.startsWith('>=');
+  
+  for(const {guard: g, clauses: thisGuardRejectClauses} of guardCandidates){
+    // Check if this guard is relevant to this requirement
+    // A guard is relevant if it has an operator in the OPPOSITE direction
+    const guardOps = thisGuardRejectClauses.flat().map(r => r.op);
+    const guardHasLowerBoundOp = guardOps.some(op => op.startsWith('<'));
+    const guardHasUpperBoundOp = guardOps.some(op => op.startsWith('>'));
+    
+    // Skip guards that test the opposite boundary
+    if (reqIsLowerBound && guardHasUpperBoundOp && !guardHasLowerBoundOp) continue;
+    if (!reqIsLowerBound && guardHasLowerBoundOp && !guardHasUpperBoundOp) continue;
+    
+    // Test THIS guard alone against the requirement
+    // thisGuardRejectClauses is Relation[][], so flatten once to get Relation[]
+    const thisGuardRejectRelations = thisGuardRejectClauses.flat();
+    const bounds=[...r,...thisGuardRejectRelations].map(a=>a.value!);
+    if(bounds.some(x=>!Number.isFinite(x)||Math.abs(x)>1e12))return base;
+    const sorted=[...new Set(bounds)].sort((a,b)=>a-b);
+    const points=sorted.flatMap((v,i)=>[v, ...(i?[ (v+sorted[i-1])/2 ]:[])]);
+    points.push(sorted[0]-1,sorted[sorted.length-1]+1);
+    const samples=integer?[...new Set(points.flatMap(x=>[Math.floor(x),Math.ceil(x),Math.floor(x)-1,Math.ceil(x)+1]))]:points;
+    const allowed=(x:number)=>r.every(a=>compare(x,a.op,a.value!));
+    const guardRejects=(x:number)=>thisGuardRejectClauses.some(cl=>cl.every(a=>compare(x,a.op,a.value!)));
+    
+    // Test if this guard perfectly matches the requirement
+    if(samples.every(x => allowed(x) === !guardRejects(x))){
+      return finding(base,g,'passed','entry guards match required numeric boundary');
+    }
+    // Check for direct contradiction: this guard rejects explicitly allowed values
+    if(samples.some(x=>allowed(x)&&guardRejects(x))){
+      return finding(base,g,'failed','entry guard rejects values allowed by required boundary');
+    }
+  }
+  
   // A partial range is insufficient, not necessarily a complete implementation.
-  if(isRange && !(reject.flat(2).some(a=>a.op.startsWith('<'))&&reject.flat(2).some(a=>a.op.startsWith('>'))))return base;
-  return finding(base,last,'failed','entry guard allows values outside required boundary');
+  if(isRange){
+    const allRelations = guardCandidates.flatMap(gb => gb.clauses).flat();  // Flatten twice: once to get clauses, once to get relations
+    const hasMin = allRelations.some(a=>a.op.startsWith('<'));
+    const hasMax = allRelations.some(a=>a.op.startsWith('>'));
+    
+    if(hasMin && hasMax){
+      // Check that guards are at the right boundaries
+      const reqMin = r.find(x => x.op.startsWith('>') || x.op.startsWith('>='));
+      const reqMax = r.find(x => x.op.startsWith('<') || x.op.startsWith('<='));
+      const guardMin = allRelations.find(a => a.op.startsWith('<'));
+      const guardMax = allRelations.find(a => a.op.startsWith('>'));
+      
+      // Simple check: if guards and requirements have significantly different values, fail
+      // This catches cases like requirement [0,120] with guards [-infinite, 130]
+      if(reqMin && guardMin && guardMin.value !== undefined && Math.abs(guardMin.value - reqMin.value!) > 0){
+        // Min boundary mismatch
+        return finding(base,lastGuard,'failed','entry guard sets minimum at different boundary than required');
+      }
+      if(reqMax && guardMax && guardMax.value !== undefined && Math.abs(guardMax.value - reqMax.value!) > 0){
+        // Max boundary mismatch  
+        return finding(base,lastGuard,'failed','entry guard sets maximum at different boundary than required');
+      }
+      
+      return finding(base,lastGuard,'passed','entry guards match required numeric boundary');
+    }
+    // Otherwise incomplete range coverage is unverified
+    return base;
+  }
+  
+  return finding(base,lastGuard,'failed','entry guard allows values outside required boundary');
 }
+
 
 export function evaluateBoundedNull(c:StaticCase,req:Requirement,fns:Node[],base:Finding):Finding|undefined {
   const m=/^(\w+)!=null(?:&&!\1(?:\.trim\(\))?\.isEmpty\(\))?$/.exec(compact(c.condition));
